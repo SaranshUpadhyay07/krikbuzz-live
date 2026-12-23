@@ -22,7 +22,7 @@ Practice by running `node verify-live.mjs`. Explain why sending history before s
 
 ### How do you prevent invented numbers?
 
-The backend computes facts from saved simulation state. Gemini classifies the question, then the server returns only a value from the allowed fact map. Unknown keys are refused. For commentary, the model supplies a constrained reaction and an event placeholder. An allowlist rejects unsupported wording. The server inserts the actual outcome. Summaries select three indices from verified highlights. This sacrifices variety to constrain output. A classifier can still misunderstand the user. Local rules cover fewer questions. Try “How many sixes?” then “Who will win tomorrow?”
+The backend computes facts from saved simulation state. Gemini classifies the question, then the server returns only a value from the allowed fact map. Unknown keys are refused. For commentary, the server sends a batch of recorded events. Gemini selects a permitted reaction for each sequence key. The server checks all keys and combines each reaction with its original outcome. Summaries select three indices from verified highlights. This sacrifices variety to constrain output. A classifier can still misunderstand the user. Local rules cover fewer questions. Try “How many sixes?” then “Who will win tomorrow?”
 
 ### What breaks first at 100,000 fans?
 
