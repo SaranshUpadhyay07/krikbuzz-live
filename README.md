@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-[Open the live match](https://p01--krikbuzz-live--b5k47tnyzfpq.code.run/) · [Bonus features](#bonus-features) · [Run locally](#run-locally) · [Architecture and API](architechture.md) · [Load test](#load-test)
+[Open the live match](https://p01--krikbuzz-live--b5k47tnyzfpq.code.run/) · [Bonus features](#bonus-features) · [Run locally](#run-locally) · [Architecture and API](architecture.md) · [Load test](#load-test)
 
 Mumbai Waves are 88/2. The last six deliveries include a wide, so the board still reads 7.5 overs. Can Delhi Falcons keep the next over under six runs?
 
@@ -77,7 +77,7 @@ The TypeScript server saves the delivery, its initial commentary and any points 
 
 **Reconnect example.** A phone that last saw delivery 103 reconnects to `/ws?matchId=demo&since=103`. The hub buffers new arrivals while it reads later deliveries from PostgreSQL. It sends the saved rows in order, then drains the buffer and skips duplicates. This also works across innings because the sequence keeps increasing. A fresh page starts with a recent snapshot.
 
-The [architecture notes](architechture.md) cover the transaction lock, [API routes](architechture.md#api-reference), replay and scaling trade-offs. Northflank runs one application instance. The [Compose setup](compose.yaml) runs two locally.
+The [architecture notes](architecture.md) cover the transaction lock, [API routes](architecture.md#api-reference), replay and scaling trade-offs. Northflank runs one application instance. The [Compose setup](compose.yaml) runs two locally.
 
 ## Load test
 
