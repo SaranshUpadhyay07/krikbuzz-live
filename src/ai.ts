@@ -1,3 +1,4 @@
+import { respond } from "./questions";
 import { Delivery, ended, facts } from "./match";
 export const configured = !!process.env.GEMINI_API_KEY;
 export let status = configured ? "Gemini configured" : "Local rules";
@@ -104,34 +105,12 @@ export async function commentary(b: Delivery) {
     .map((i) => options[+i]);
   return { line, summary };
 }
-export async function answer(q: string, b: Delivery) {
-  const f = facts(b);
-  const refuse =
-    "I can only answer questions supported by this innings. Try “Who is the top scorer?”";
-  const patterns: Record<string, RegExp> = {
-    top: /top scor|highest scor|most runs|leading scor/,
-    rate: /run rate|^rr\??$/,
-    sixes: /sixes|6s/,
-    fours: /fours|4s/,
-    last: /last over|previous over/,
-    wicket: /last wicket|took.*wicket/,
-    wickets: /how many wickets|wickets down/,
-    target: /target|runs (needed|required)/,
-    striker: /on strike|striker/,
-    overs: /how many overs|overs bowled/,
-    score:
-      /^(?:what(?:'s| is) )?(?:the )?(?:current |live )?(?:score|total|scorecard)[ ?.!]*$/,
-  };
-  const key = await generate(
-    "Classify this current innings cricket question. Return exactly one label from the given list or unknown. top means leading scorer, rate means run rate. Refuse unrelated, speculative, historical, compound or player-specific questions. last means last completed over, wicket means last wicket taker.",
-    { question: q, labels: Object.keys(f) },
-  );
-  const intent =
-    key ||
-    Object.keys(patterns).find((k) => patterns[k].test(q.toLowerCase().trim()));
-  return intent && Object.hasOwn(f, intent)
-    ? f[intent as keyof typeof f]
-    : refuse;
+export async function answer(
+  q: string,
+  b: Delivery,
+  history: Delivery[] = [b],
+) {
+  return respond(q, history, generate);
 }
 export async function moderate(text: string) {
   if (

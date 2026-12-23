@@ -79,3 +79,9 @@ For the optional Docker topology, define a random URL-safe PG_PASSWORD and JWT_S
 Before public exposure add TLS, appropriate request and quota limits, origin controls, session hardening, backups, log retention and operational monitoring. Load-test from outside the hosting region and check WebSocket timeouts. No external submission or deployment is included.
 
 
+
+## Ask the Match
+
+The question endpoint freezes the latest seq and walks backwards through indexed delivery pages until the current game begins. It returns the seq used alongside the answer. The current innings is the default. Specify first innings or second innings to change scope. Try "who is the least scorer", "Which over was the most expensive?", "How many runs in the last 2 overs?", "Desai stats", or "What was the score after 5 overs?".
+
+src/questions.ts builds the answer text from those records. Lowest score excludes players yet to face a ball and lists ties. Over rankings require six legal deliveries. A last-N delivery count includes extras. Gemini can select up to four known fact keys for unfamiliar wording. Generated prose and unknown keys never become statistics. The supported queries are bounded by the calculated facts, and ambiguous wording can still map to a different statistic. Re-run node questions-test.mjs after npm run build to check the analytics.

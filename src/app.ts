@@ -260,9 +260,33 @@ api.post("/ask", async (req, res) => {
   const q = req.body?.question;
   if (typeof q !== "string" || !q.trim() || q.length > 200)
     return res.sendStatus(400);
-  const ball = read(await latest());
+  // Freeze the upper cursor so a delivery cannot change the answer mid-query.
+  const snapshot = await latest();
+  const ball = read(snapshot);
+  if (!snapshot || !ball)
+    return res.json({
+      answer: "Waiting for the first delivery.",
+      ai: ai.status,
+    });
+  const game: Delivery[] = [];
+  let cursor = snapshot.seq;
+  pages: while (cursor > 0) {
+    const page = await db.ball.findMany({
+      where: { matchId, seq: { lte: cursor } },
+      orderBy: { seq: "desc" },
+      take: 128,
+    });
+    if (!page.length) break;
+    for (const row of page) {
+      const v = read(row);
+      if (!v || v.state.game !== ball.state.game) break pages;
+      game.push(v);
+      cursor = row.seq - 1;
+    }
+  }
   res.json({
-    answer: ball ? await ai.answer(q, ball) : "Waiting for the first delivery.",
+    answer: await ai.answer(q, ball, game.reverse()),
+    seq: snapshot.seq,
     ai: ai.status,
   });
 });

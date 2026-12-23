@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { advance } = require("./build/match.js");
+const { respond, refusal } = require("./build/questions.js");
+const game = [];
+const add = (v) => game.push(advance(game.at(-1), v));
+const ask = (q, reply = "") => respond(q, game, async () => reply);
+add("wd");
+assert.match(await ask("who is the least scorer"), /No qualifying/);
+add(1);
+add(0);
+const least = await ask("who is the least scorer");
+assert.match(least, /R. Naik.*0 runs/);
+assert.doesNotMatch(least, /S. Kale/);
+add(1);
+assert.match(await ask("who is the lowest scorer?"), /Desai, R. Naik tie/);
+add(6);
+add(4);
+add(0);
+assert.match(await ask("Who has the highest strike rate?"), /Desai.*275/);
+assert.match(
+  await ask("Which over was the most expensive?"),
+  /Over 1.*13 runs/,
+);
+assert.match(await ask("How many sixes did Desai hit?"), /sixes: 1/);
+assert.match(await ask("How many runs in the last 1 over?"), /13 runs/);
+assert.match(await ask("How many runs in over 1?"), /13 runs/);
+assert.match(await ask("What happened in over 19?"), /No recorded/);
+assert.equal(await ask("what is the weather?", "score"), refusal);
+assert.equal(await ask("make up something", "999"), refusal);
+assert.equal(await ask("Is Naik the best?", "bat_Desai"), refusal);
+assert.match(
+  await ask("compare the two openers", "bat_Desai,bat_Naik"),
+  /Desai.*Naik/,
+);
+assert.match(await ask("Who bowled the first over?", "over_1"), /H. Jain/);
+assert.match(await ask("How many runs in the second innings?"), /not started/);
+for (let i = 0; i < 10; i++) add("W");
+add(1);
+assert.match(await ask("What is the target?"), /14/);
+assert.match(await ask("who is the least scorer"), /I. Khan/);
+assert.match(
+  await ask("who is the least scorer in the first innings", "lowest"),
+  /Mumbai/,
+);
+assert.match(await ask("How many runs in both innings?"), /14 runs/);
+console.log("Match questions passed");
+assert.match(await ask("Which batter is leading the run charts?"), /Khan/);

@@ -37,7 +37,11 @@ try {
   await page.getByLabel("Send", { exact: true }).click();
   await page.getByText("Great match").waitFor();
   await page.getByRole("button", { name: "Ask the match" }).click();
-  await page.getByText("Who is the top scorer?").click();
+  await page.getByText("Who is the least scorer?").click();
+  await page.getByText(/Lowest score among batters/).waitFor();
+  const question = page.getByPlaceholder("Ask about this match…");
+  await question.fill("Which batter is leading the run charts?");
+  await question.press("Enter");
   await page.getByText(/leads with 5 runs/).waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: "playwright-report/mobile.png" });
@@ -64,4 +68,5 @@ try {
   if (code === 0) process.exit(0);
   else setTimeout(() => process.exit(1), 200);
 }
+
 

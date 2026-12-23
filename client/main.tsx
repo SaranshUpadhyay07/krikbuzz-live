@@ -606,7 +606,7 @@ function App() {
               <div ref={end} className="conversation" aria-live="polite">
                 {ask ? (
                   <>
-                    <p className="muted">Current innings · {mode}</p>
+                    <p className="muted">Match data · {mode}</p>
                     {answers.length
                       ? answers.map((v, i) => (
                           <p key={i} className={i % 2 ? "reply" : "question"}>
@@ -615,8 +615,8 @@ function App() {
                         ))
                       : [
                           "Who is the top scorer?",
-                          "How many sixes?",
-                          "What is the run rate?",
+                          "Who is the least scorer?",
+                          "Who has the highest strike rate?",
                         ].map((t) => (
                           <button
                             key={t}
@@ -659,7 +659,7 @@ function App() {
                 <input
                   aria-label={social}
                   placeholder={
-                    ask ? "Ask about this innings…" : "Write a message…"
+                    ask ? "Ask about this match…" : "Write a message…"
                   }
                   value={input}
                   maxLength={ask ? 200 : 280}
