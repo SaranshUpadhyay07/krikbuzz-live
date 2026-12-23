@@ -70,7 +70,7 @@ console.log(
 fans[0].ws.terminate();
 await waitFor(() => fans[1].seen.length >= 6);
 const reconnect = await open(seqs.at(-1));
-await waitFor(() => reconnect.seen.length >= 3);
+await waitFor(() => reconnect.seen.length >= 3 && fans[1].seen.length >= 7);
 assert.deepEqual(
   reconnect.seen.slice(0, 3).map((b) => b.seq),
   fans[1].seen.slice(4, 7).map((b) => b.seq),
@@ -82,3 +82,4 @@ assert.ok(
   rawMax + offsetMax < 1000,
   "This sample did not establish an upper bound below one second",
 );
+
