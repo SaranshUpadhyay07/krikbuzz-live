@@ -32,9 +32,12 @@ To test admin controls, register a local account, then run `node admin.mjs your-
 
 Add `GEMINI_API_KEY` to the generated `.env` and restart. The default model is `gemini-3.1-flash-lite`. Override it with `GEMINI_MODEL` if needed. The selected model must support structured JSON responses.
 
-Every 6.5 seconds after the previous batch finishes, the worker checks for pending commentary. Gemini picks a reaction once per distinct event and set of allowed reactions. Identical events reuse that choice in memory (`gemini-cache`). The scorer supplies the actual runs and names. Restarts clear the cache.
+Gemini chooses the reaction for each distinct combination of delivery outcome and phase. The server saves these choices in PostgreSQL and applies them to matching balls, with the actual batter and runs from the scorer. The worker checks for new combinations 6.5 seconds after each batch finishes. For innings highlights, Gemini ranks categories for a profile based on the finish, pace, boundaries and individual milestones. The app fills the three slots with the current innings figures. Neither cache contains user text or credentials.
 
-Match questions reuse the model’s choice of statistic for up to an hour when the question and available fields match. The server reads the numbers from the current match on every request. Chat checks the five-message limit before moderation and again inside the database transaction. Identical text shares a moderation verdict for one minute. Provider failures are never cached as approvals. Summaries still use a separate call per innings. Check your provider quota before a demo.
+
+Match questions reuse the model’s choice of statistic for up to an hour when the question and available fields match. The server reads the numbers from the current match on every request. Chat checks the five-message limit before moderation and again inside the database transaction. Identical text shares a moderation verdict for one minute. Provider failures are never cached as approvals. Each new profile needs one successful selection. The quota ledger covers this database only. Other clients using the same Google project and traffic before the upgrade are outside its counts.
+
+The app reserves at most 450 attempts per Pacific day (120 commentary, 80 summaries, 100 question routing, 150 moderation). A rolling minute allows 14 attempts, with background work stopping at nine. Every retry needs its own reservation. Signed-in admins can inspect GET /api/matches/demo/quota. Check AI Studio for the actual project totals. Keep the same project key through the demo.
 
 Without a key, the app uses local commentary, pattern matching and a basic chat filter. With a configured key, moderation fails closed if the provider is unreachable. Inspect the `notes` array in [the snapshot](http://127.0.0.1:3000/api/matches/demo/snapshot) to check the source of each line. A pending line shows the recorded event while it waits for Gemini. The current provider status alone cannot tell you how earlier balls were handled.
 
@@ -47,11 +50,12 @@ For hot reload, stop the combined process after the first local run. Start `npm 
 | `npm run check` | Server and client types |
 | `npm test` | Scoring, HTTP contract, roles, chat, prediction races, replay and 50 sockets |
 | `node questions-test.mjs` | Match statistics, ties, over-specific answers and refusals |
+| `node quota-test.mjs` | Limits, Pacific reset and a seeded 16-day simulation with mocked replies and database cache reloads |
 | `node ai-test.mjs` | Mock provider responses, invalid output, retries and rate limits |
 | `node browser-test.mjs` | Microsoft Edge desktop and mobile flows, including an offline reload |
 | `node verify-live.mjs` | A running local server with 50 fans and a deliberate disconnect |
 
-Build before running the standalone tests. Run the API and browser tests separately because both use port 55433 for an isolated database. For a hosted check, pass the base URL to `verify-live.mjs`. Its latency calculation assumes synchronized clocks.
+Build before running the standalone tests. Run the API and browser tests separately because both use port 55433 for an isolated database. For a hosted check, pass the base URL to `verify-live.mjs`. Append a sample count to test longer, for example `node verify-live.mjs https://example.com 120`. The script bounds clock differences using the server clock endpoint.
 
 ## Running with PostgreSQL and Redis
 

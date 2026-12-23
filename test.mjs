@@ -51,8 +51,12 @@ try {
     api
       .post(path + "simulate")
       .set("Authorization", "Bearer " + login.body.token);
+  const quota = () =>
+    api.get(path + "quota").set("Authorization", "Bearer " + login.body.token);
+  await quota().expect(403);
   await simulate().expect(403);
   await db.user.update({ where: { email: body.email }, data: { admin: true } });
+  assert.equal((await quota().expect(200)).body.daily, 450);
   await simulate().expect(200);
   await tick();
   await tick();

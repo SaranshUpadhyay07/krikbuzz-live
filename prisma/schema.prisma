@@ -50,6 +50,8 @@ model Note {
   line    String
   source  String @default("legacy")
   summary Json?
+
+  @@index([source, seq])
 }
 
 model Subscription {
@@ -61,4 +63,19 @@ model PushIdentity {
   id Int @id
   publicKey String
   privateKey String
+}
+
+model AiDecision {
+  key String @id
+  value String
+}
+
+model AiAttempt {
+  id Int @id @default(autoincrement())
+  day String
+  kind String
+  at BigInt
+
+  @@index([day, kind])
+  @@index([at])
 }

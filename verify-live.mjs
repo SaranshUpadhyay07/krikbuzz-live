@@ -24,11 +24,16 @@ const snapshot = await (
 ).json();
 const last = snapshot.balls.at(-1);
 if (!last) throw Error("Wait for at least one ball before running");
+const count = Number(process.argv[3] ?? 3);
+assert.ok(Number.isSafeInteger(count) && count >= 3);
 const sockets = [];
-const stop = setTimeout(() => {
-  console.error("Timed out");
-  process.exit(1);
-}, 35000);
+const stop = setTimeout(
+  () => {
+    console.error("Timed out");
+    process.exit(1);
+  },
+  35000 + count * 3500,
+);
 function open(since) {
   const ws = new WebSocket(url + "?matchId=demo&since=" + since);
   sockets.push(ws);
@@ -37,7 +42,7 @@ function open(since) {
     const b = JSON.parse(raw);
     if (b.type === "ball") {
       assert.ok(b.seq > (seen.at(-1)?.seq ?? since));
-      seen.push({ seq: b.seq, elapsed: Date.now() - b.time });
+      seen.push({ seq: b.seq, time: b.time, elapsed: Date.now() - b.time });
     }
   });
   return new Promise((resolve, reject) => {
@@ -51,35 +56,55 @@ async function waitFor(predicate) {
 const fans = await Promise.all(
   Array.from({ length: 50 }, () => open(last.seq)),
 );
-await waitFor(() => fans.every((f) => f.seen.length >= 4));
-const seqs = fans[0].seen.slice(0, 4).map((b) => b.seq);
-for (const f of fans)
+// Only measure deliveries generated after all 50 handshakes. Compare
+// every replayed sequence too, including any received during connection.
+const start = Math.max(1, ...fans.map((f) => f.seen.length + 1));
+const end = start + count;
+await waitFor(() => fans.every((f) => f.seen.length >= end));
+const seqs = fans[0].seen.slice(0, end).map((b) => b.seq);
+for (const fan of fans) {
   assert.deepEqual(
-    f.seen.slice(0, 4).map((b) => b.seq),
+    fan.seen.slice(0, end).map((b) => b.seq),
     seqs,
   );
-const rawMax = Math.max(
-  ...fans.flatMap((f) => f.seen.slice(1, 4).map((b) => b.elapsed)),
-);
+}
+const measured = fans[0].seen.slice(start, end);
+const gaps = measured.slice(1).map((b, i) => b.time - measured[i].time);
+const latencies = fans
+  .flatMap((f) => f.seen.slice(start, end).map((b) => b.elapsed))
+  .sort((a, b) => a - b);
+const rawMax = latencies.at(-1);
+console.log({
+  samples: latencies.length,
+  p95Upper: latencies[Math.floor(latencies.length * 0.95)] + offsetMax,
+  maxGap: Math.max(...gaps),
+  gapsOver3s: gaps.filter((g) => g > 3000).length,
+});
+
 console.log(
   "50 clients, same sequences",
-  seqs,
+  [seqs[0], seqs.at(-1)],
   "clock-adjusted maximum bounds (ms)",
   [Math.max(0, rawMax + offsetMin), rawMax + offsetMax],
 );
 fans[0].ws.terminate();
-await waitFor(() => fans[1].seen.length >= 6);
+await waitFor(() => fans[1].seen.length >= end + 2);
 const reconnect = await open(seqs.at(-1));
-await waitFor(() => reconnect.seen.length >= 3 && fans[1].seen.length >= 7);
+await waitFor(
+  () => reconnect.seen.length >= 3 && fans[1].seen.length >= end + 3,
+);
 assert.deepEqual(
   reconnect.seen.slice(0, 3).map((b) => b.seq),
-  fans[1].seen.slice(4, 7).map((b) => b.seq),
+  fans[1].seen.slice(end, end + 3).map((b) => b.seq),
 );
 console.log("Reconnect delivered missing balls and resumed live");
 sockets.forEach((s) => s.terminate());
 clearTimeout(stop);
 assert.ok(
+  gaps.every((g) => g <= 3000),
+  "Delivery interval exceeded 3 seconds",
+);
+assert.ok(
   rawMax + offsetMax < 1000,
   "This sample did not establish an upper bound below one second",
 );
-

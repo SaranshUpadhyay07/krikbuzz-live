@@ -24,7 +24,7 @@ flowchart LR
 
 ## From a timer to the scoreboard
 
-[server.ts](src/server.ts) schedules a delivery roughly every 2.5 seconds. It subtracts the time spent saving the previous ball before scheduling another one. A slow database or a paused host can still delay the feed.
+[server.ts](src/server.ts) schedules a delivery roughly every 2.5 seconds. It schedules against the previous event timestamp. If the database lock check finds a recent ball, it checks again after 150 ms. A slow database or a paused host can still delay the feed.
 
 The timer and the admin endpoint both call `tick()` in [app.ts](src/app.ts). The transaction takes an advisory lock, reads the latest state and invokes [game.ts](src/game.ts) and [match.ts](src/match.ts). The scoring functions handle strike changes, extras, wickets, free hits and the chase. The simulation uses simplified dismissals and one-run extras. It doesn’t model run-outs, byes or rain adjustments.
 
@@ -52,11 +52,15 @@ A unique key on game, innings, over and user prevents two tabs from saving separ
 
 Each delivery and its initial factual note commit together. A single worker reads the six newest pending notes and up to four older ones. It sends their events together and requires one permitted reaction for each sequence key. If a reply is incomplete or invalid, none of the lines in that batch change. Completed lines replace the original notes and travel over the socket with their original delivery numbers.
 
-The worker waits 6.5 seconds after each batch. A transient failure gets one quick retry. A rate limit pauses that task for the requested delay or 30 seconds by default. Unfinished notes stay in PostgreSQL and survive a restart. The app keeps showing the recorded event while the provider is unavailable. A prolonged outage can leave a backlog.
+The worker waits 6.5 seconds after each batch. A transient failure gets one quick retry. A provider quota error pauses the model for the requested delay or 30 seconds by default. Unfinished notes stay in PostgreSQL and survive a restart. The app keeps showing the recorded event while the provider is unavailable. A prolonged outage can leave a backlog.
 
-The Note table uses `pending` while queued, `gemini` after validation, `local` when no key was configured and `legacy` for older rows. At innings end Gemini can select three highlights from calculated facts. The line source alone does not establish who selected the highlights.
+The Note table uses `gemini-cache` when a validated reaction is reused, `pending` while queued, `gemini` after validation, `local` when no key was configured and `legacy` for older rows. At innings end Gemini can select three highlights from calculated facts. The line source alone does not establish who selected the highlights.
 
 [questions.ts](src/questions.ts) uses the upper delivery cursor fixed by the API at the start of each question. Common queries run directly against the recorded game. For unfamiliar phrasing the model may select known statistic keys. Only server-calculated values reach the answer. Unsupported requests can be refused. Ambiguous phrasing can still select the wrong statistic.
+
+PostgreSQL stores reaction choices by phase and outcome and highlight rankings by innings profile. Rankings contain three distinct indexes. Names and numbers always come from the current delivery. A failed ranking uses score, top scorer and boundaries without caching the failure.
+
+[quota.ts](src/quota.ts) locks the shared attempt ledger before counting Pacific-day and rolling-minute usage. The transaction ends before the network request. Attempts count even when a provider times out. The five slots above the background threshold are reserved for chat and questions.
 
 Chat uses a local abuse filter followed by Gemini when configured. A per-user lock protects a rolling limit of five accepted messages in ten seconds. Rejections return 422 for abuse, 429 for the limit or 503 when configured moderation cannot run.
 
@@ -78,6 +82,7 @@ The base path for match routes below is `/api/matches/demo`. Protected requests 
 | GET /chat | Recent messages |
 | POST /chat | text, up to 280 characters |
 | POST /ask | question → answer and delivery cursor when available |
+| GET /quota | Admin-only attempt counts and limits |
 | POST /simulate | Admin-only extra delivery |
 | POST /subscribe and /unsubscribe | Browser push subscription or endpoint |
 

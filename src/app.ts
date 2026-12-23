@@ -4,6 +4,7 @@ import { PrismaClient, Prisma } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import argon from "argon2";
 import { advance, Delivery, buckets, points, ended } from "./match";
+import { usage } from "./quota";
 import * as ai from "./ai";
 import { publish } from "./bus";
 import * as push from "web-push";
@@ -146,11 +147,12 @@ export async function tick(
     }
     const saved = await tx.ball.create({ data: { matchId, data } });
     // A crash after commit still leaves a readable line and a durable work item.
+    const cached = ai.cachedLine(data);
     await tx.note.create({
       data: {
         seq: saved.seq,
-        line: ai.describe(data)[0],
-        source: ai.configured ? "pending" : "local",
+        line: cached ?? ai.describe(data)[0],
+        source: cached ? "gemini-cache" : ai.configured ? "pending" : "local",
       },
     });
     return saved;
@@ -161,11 +163,12 @@ export async function tick(
   publish(ball);
   const b = read(row)!;
   if (b.result === "W") notify(ai.describe(b)[0]).catch(console.error);
+  const cached = ai.cachedLine(b);
   publish({
     type: "commentary",
     seq: row.seq,
-    line: ai.describe(b)[0],
-    source: ai.configured ? "pending" : "local",
+    line: cached ?? ai.describe(b)[0],
+    source: cached ? "gemini-cache" : ai.configured ? "pending" : "local",
     mode: ai.status,
   });
   if (ended(b.state))
@@ -278,6 +281,10 @@ api.use(async (req, res, next) => {
   if (!user) return res.sendStatus(401);
   res.locals.user = user;
   next();
+});
+api.get("/quota", async (_, res) => {
+  if (!res.locals.user.admin) return res.sendStatus(403);
+  res.json(await usage(db));
 });
 api.post("/simulate", async (_, res) => {
   if (!res.locals.user.admin) return res.sendStatus(403);
