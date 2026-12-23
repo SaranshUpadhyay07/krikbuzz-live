@@ -24,8 +24,27 @@ try {
   page.on("pageerror", (e) => console.error(e.message));
   // Exercise the transcript handoff without recording a real microphone.
   await page.addInitScript(() => {
+    let installed = false;
     window.SpeechRecognition = class {
+      get processLocally() {
+        return !!this.local;
+      }
+      set processLocally(v) {
+        this.local = v;
+      }
+      static async available() {
+        return installed ? "available" : "downloadable";
+      }
+      static async install() {
+        installed = true;
+        return true;
+      }
       start() {
+        if (!this.processLocally) {
+          this.onerror({ error: window.testSpeechError });
+          this.onend();
+          return;
+        }
         this.onresult({
           results: [[{ transcript: "Who is the top scorer?" }]],
         });
@@ -51,6 +70,18 @@ try {
   await page.getByText("Who is the least scorer?").click();
   await page.getByText(/Lowest score among batters/).waitFor();
   const question = page.getByPlaceholder("Ask about this match…");
+  for (const [code, expected] of Object.entries({
+    "no-speech": "No speech detected",
+    "audio-capture": "could not open the microphone",
+    "not-allowed": "Chrome denied microphone",
+    network: "could not reach its speech service",
+  })) {
+    await page.evaluate((value) => (window.testSpeechError = value), code);
+    await page.getByLabel("Voice question").click();
+    await page.getByText(expected, { exact: false }).waitFor();
+  }
+  await page.getByText("Download on-device speech", { exact: false }).click();
+  await page.getByText("On-device speech is ready", { exact: false }).waitFor();
   await page.getByLabel("Voice question").click();
   assert.equal(await question.inputValue(), "Who is the top scorer?");
   await question.press("Enter");

@@ -248,6 +248,67 @@ function App() {
     });
   }
   const speech = useRef<any>(null);
+  const SR =
+    (window as any).SpeechRecognition ||
+    (window as any).webkitSpeechRecognition;
+  const [localLang, setLocalLang] = useState("");
+  const [pack, setPack] = useState("");
+  const [installing, setInstalling] = useState(false);
+  const [voiceHint, setVoiceHint] = useState("");
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
+    setVoiceHint("");
+    if (!ask || !SR?.available || !("processLocally" in SR.prototype)) return;
+    let active = true;
+    // Checking availability never starts the microphone or downloads a model.
+    async function checkPacks() {
+      let candidate = "";
+      for (const lang of ["en-IN", "en-US"]) {
+        const result = await SR.available({
+          langs: [lang],
+          processLocally: true,
+        });
+        if (!active) return;
+        if (result === "available") {
+          setLocalLang(lang);
+          setPack("");
+          return;
+        }
+        if (result === "downloadable" && !candidate) candidate = lang;
+      }
+      if (SR.install) setPack(candidate);
+    }
+    checkPacks().catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [ask, SR]);
+  async function installSpeech() {
+    setInstalling(true);
+    setVoiceHint("");
+    try {
+      const options = { langs: [pack], processLocally: true };
+      if (
+        !(await SR.install(options)) ||
+        (await SR.available(options)) !== "available"
+      )
+        throw Error();
+      setLocalLang(pack);
+      setPack("");
+      setVoiceHint("On-device speech is ready. Tap the microphone and speak.");
+    } catch {
+      setVoiceHint(
+        "Chrome could not install the speech pack. Try again when online.",
+      );
+    } finally {
+      setInstalling(false);
+    }
+  }
   const [listening, setListening] = useState(false);
   useEffect(
     () => () => {
@@ -264,15 +325,15 @@ function App() {
       return;
     }
     setError("");
-    const SR =
-      (window as any).SpeechRecognition ||
-      (window as any).webkitSpeechRecognition;
+    setVoiceHint("");
     if (!SR)
       return setError(
         "Voice input is unavailable here. Type a question instead.",
       );
     const rec = new SR();
-    rec.lang = "en-IN";
+    rec.lang = localLang || "en-IN";
+    if (localLang) rec.processLocally = true;
+    let received = false;
     speech.current = rec;
     const finish = () => {
       if (speech.current !== rec) return;
@@ -280,17 +341,38 @@ function App() {
       setListening(false);
     };
     rec.onresult = (e: any) => {
-      if (speech.current === rec)
-        setInput(e.results[0][0].transcript.slice(0, 200));
+      if (speech.current !== rec) return;
+      received = true;
+      setInput(e.results[0][0].transcript.slice(0, 200));
     };
-    rec.onend = finish;
+    rec.onend = () => {
+      if (!received && speech.current === rec)
+        setVoiceHint(
+          "No words detected. Check your selected microphone and speak after Listening appears.",
+        );
+      finish();
+    };
     rec.onerror = (e: any) => {
       if (speech.current !== rec) return;
       finish();
-      setError(
-        e.error === "not-allowed"
-          ? "Allow microphone access or type your question."
-          : "Speech recognition stopped. Try again or type a question.",
+      const messages: Record<string, string> = {
+        "no-speech":
+          "No speech detected. Check the selected microphone in Chrome and speak after Listening appears.",
+        "audio-capture":
+          "Chrome could not open the microphone. Check the input device and close other apps using it.",
+        network:
+          "Chrome could not reach its speech service. Try on-device speech or check your connection.",
+        "not-allowed":
+          "Chrome denied microphone access. Check both the site and system microphone settings.",
+        "service-not-allowed":
+          "Chrome blocked the speech service. Check the speech pack or browser policy.",
+        "language-not-supported":
+          "This speech service does not support the selected English language.",
+        aborted: "Listening was interrupted. Tap the microphone to restart.",
+      };
+      setVoiceHint(
+        messages[e.error] ||
+          "Speech recognition failed (" + e.error + "). Try again.",
       );
     };
     try {
@@ -305,6 +387,7 @@ function App() {
     if (
       !("serviceWorker" in navigator) ||
       !("PushManager" in window) ||
+      !("Notification" in window) ||
       !pushKey
     )
       throw Error(
@@ -324,6 +407,7 @@ function App() {
       await api("unsubscribe", { endpoint: existing.endpoint });
       await existing.unsubscribe();
       setAlerts(false);
+      setNotice("Wicket alerts disabled.");
       return;
     }
     const sub =
@@ -334,6 +418,7 @@ function App() {
       }));
     await api("subscribe", sub.toJSON());
     setAlerts(true);
+    setNotice("Wicket alerts enabled on this device.");
   }
   useEffect(() => {
     if ("serviceWorker" in navigator && "PushManager" in window)
@@ -371,6 +456,8 @@ function App() {
             <button
               title={alerts ? "Disable wicket alerts" : "Enable wicket alerts"}
               aria-label="Wicket notifications"
+              aria-pressed={alerts}
+              disabled={busy}
               className={alerts ? "bell on" : "bell"}
               onClick={() => run(subscribe)}
             >
@@ -415,6 +502,15 @@ function App() {
           </span>
         </div>
         {!auth && problem}
+        {notice && !error && (
+          <div
+            className="error"
+            style={{ background: "#eaf8da", color: "#173f19" }}
+            role="status"
+          >
+            {notice}
+          </div>
+        )}
         {b && s && w ? (
           <div className="layout">
             <div className="left">
@@ -720,6 +816,7 @@ function App() {
                 {ask && (
                   <button
                     type="button"
+                    disabled={installing}
                     onClick={voice}
                     aria-pressed={listening}
                     title={listening ? "Stop listening" : "Dictate a question"}
@@ -736,6 +833,32 @@ function App() {
                   <Send size={17} />
                 </button>
               </form>
+              {ask && (voiceHint || pack || localLang) && (
+                <div className="speech-help" role="status">
+                  {voiceHint && (
+                    <div>
+                      {voiceHint}{" "}
+                      {navigator.platform.startsWith("Win") &&
+                        !voiceHint.includes("is ready") &&
+                        "You can also click the question box and press Windows + H."}
+                    </div>
+                  )}
+                  {pack && (
+                    <button
+                      type="button"
+                      disabled={installing || listening}
+                      onClick={installSpeech}
+                    >
+                      {installing
+                        ? "Installing speech pack..."
+                        : "Download on-device speech (" + pack + ")"}
+                    </button>
+                  )}
+                  {localLang &&
+                    !voiceHint &&
+                    "On-device speech (" + localLang + ")"}
+                </div>
+              )}
               <div className="foot">
                 {busy
                   ? "Working…"

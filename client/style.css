@@ -662,3 +662,19 @@ main {
     font-size: 11px;
   }
 }
+
+.speech-help {
+  margin: 10px 16px 0;
+  color: #40536a;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.speech-help button {
+  color: #124e78;
+  text-decoration: underline;
+  padding: 6px 0;
+}
+.send button[aria-pressed="true"] {
+  background: #eaf8da;
+  border-radius: 8px;
+}
