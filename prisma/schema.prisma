@@ -1,20 +1,57 @@
 generator client {
- provider = "prisma-client-js"
+  provider = "prisma-client-js"
 }
+
 datasource db {
- provider = "postgresql"
- url = env("DATABASE_URL")
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
+
 model User {
- id Int @id @default(autoincrement())
- email String @unique
- name String
- hash String
- admin Boolean @default(false)
+  id    Int     @id @default(autoincrement())
+  email String  @unique
+  name  String
+  hash  String
+  admin Boolean @default(false)
 }
+
 model Ball {
- seq Int @id @default(autoincrement())
- matchId String
- data Json
- @@index([matchId,seq])
+  seq     Int    @id @default(autoincrement())
+  matchId String
+  data    Json
+
+  @@index([matchId, seq])
+}
+
+model Prediction {
+  id      Int    @id @default(autoincrement())
+  userId  Int
+  game    Int
+  innings Int
+  over    Int
+  bucket  String
+  points  Int?
+
+  @@unique([game, innings, over, userId])
+}
+
+model Chat {
+  id     Int      @id @default(autoincrement())
+  userId Int
+  name   String
+  text   String
+  time   DateTime @default(now())
+
+  @@index([userId, time])
+}
+
+model Note {
+  seq     Int    @id
+  line    String
+  summary Json?
+}
+
+model Subscription {
+  endpoint String @id
+  payload  Json
 }
