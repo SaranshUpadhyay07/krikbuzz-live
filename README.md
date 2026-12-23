@@ -24,7 +24,7 @@ For development, stop the combined app first. Run `npm run db`, `npm run dev` an
 ### Configuration
 
 * Add GEMINI_API_KEY to the backend .env and restart to enable Gemini. No keys belong in client code. GEMINI_MODEL overrides the default gemini-3.1-flash-lite. Confirm model access and billing before enabling continuous generation. At 2.5 seconds per ball expect about 1,440 commentary requests per hour, plus summaries, questions and chat. Only enable when authorized. Ball details, submitted chat and questions go to Google when enabled.
-* Without a key the UI displays Local rules. Local commentary templates, a limited phrase matcher and a basic abuse filter allow offline development. They cannot replace live Gemini evaluation. With a key, a failed provider call triggers a 30-second cooldown. Stats and commentary still have local fallbacks. Chat fails closed during provider outages.
+* Without a key the UI displays Local rules. Local commentary templates, a limited phrase matcher and a basic abuse filter allow offline development. They cannot replace live Gemini evaluation. With a key, a failed provider call triggers a 30-second cooldown for that feature. Stats and commentary still have local fallbacks. Chat fails closed during provider outages.
 * For an admin demonstration sign up locally first. From a second terminal in this folder run `node admin.mjs your-own-test-email@example.com` using that registered email. Sign in again. Only promote a known account. The API rechecks roles in the database.
 * Voice input depends on browser speech recognition and microphone permission. Wicket push requires browser support, notification consent, valid VAPID keys and localhost or HTTPS. Set VAPID_CONTACT to a real mailto contact before public use. Supported push hosts are allowlisted. The offline view requires a prior online visit to the built site.
 
@@ -77,4 +77,5 @@ No public deployment is needed to run locally. The evaluation checklist calls fo
 For the optional Docker topology, define a random URL-safe PG_PASSWORD and JWT_SECRET of at least 32 characters in .env. Run `docker compose up --build`. The first PostgreSQL initialization applies both schema files. Local ports 3000 and 3001 share PostgreSQL and Redis. Only the primary runs the simulator. Stop the standalone server before using these ports. Verify both instances receive each event and test reconnection through the actual proxy. This configuration has not been run on this machine.
 
 Before public exposure add TLS, appropriate request and quota limits, origin controls, session hardening, backups, log retention and operational monitoring. Load-test from outside the hosting region and check WebSocket timeouts. No external submission or deployment is included.
+
 

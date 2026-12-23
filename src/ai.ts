@@ -1,9 +1,9 @@
 import { Delivery, ended, facts } from "./match";
 export const configured = !!process.env.GEMINI_API_KEY;
 export let status = configured ? "Gemini configured" : "Local rules";
-let cooldown = 0;
+const cooldown = new Map<string, number>();
 async function generate(task: string, input: unknown) {
-  if (!configured || Date.now() < cooldown) return "";
+  if (!configured || Date.now() < (cooldown.get(task) ?? 0)) return "";
   try {
     const model = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
     const res = await fetch(
@@ -12,7 +12,7 @@ async function generate(task: string, input: unknown) {
         ":generateContent",
       {
         method: "POST",
-        signal: AbortSignal.timeout(6500),
+        signal: AbortSignal.timeout(12000),
         headers: {
           "x-goog-api-key": process.env.GEMINI_API_KEY!,
           "Content-Type": "application/json",
@@ -28,7 +28,12 @@ async function generate(task: string, input: unknown) {
             ],
           },
           contents: [{ parts: [{ text: JSON.stringify(input) }] }],
-          generationConfig: { temperature: 0.1 },
+          generationConfig: {
+            temperature: 0.1,
+            ...(model === "gemini-3.1-flash-lite"
+              ? { thinkingConfig: { thinkingLevel: "minimal" } }
+              : {}),
+          },
         }),
       },
     );
@@ -39,7 +44,7 @@ async function generate(task: string, input: unknown) {
     return reply as string;
   } catch {
     status = "Local rules · Gemini unavailable";
-    cooldown = Date.now() + 30000;
+    cooldown.set(task, Date.now() + 30000);
     return "";
   }
 }
@@ -74,15 +79,16 @@ export async function commentary(b: Delivery) {
     (b.bowler + " to " + b.players[b.batter - 1].name + ". ").length,
   );
   const choice = await generate(
-    "Write a vivid one-line cricket commentary using the supplied delivery only. Use exactly one {event} placeholder for the recorded outcome. You may add a short reaction, no facts, names, numbers, shot descriptions or speculation. Example: What a moment! {event}",
+    "Write a vivid one-line cricket commentary using the supplied delivery only. Use exactly one {event} placeholder for the recorded outcome. Use only one of these exact reactions before the placeholder: What a delivery!, Well played!, Nicely done!, Brilliant!, Oh dear!, Here we go!, Superb!, What a moment! No extra words. Example: What a moment! {event}",
     { event, result: b.result },
   );
-  const reaction = choice.replace("{event}", "").trim();
+  const template = choice.replace(event, "{event}");
+  const reaction = template.replace("{event}", "").trim();
   const allowed =
     /^(?:what a (?:moment|delivery|ball|turn|response)|oh (?:my|wow)|well played|nicely done|brilliant|superb|a twist|here we go|excellent|wonderful|big moment|dramatic stuff|great stuff|lovely|that is class|goodness me|wow|incredible|fantastic|outstanding|sensational|amazing|classic|beautiful|oh dear|yes|unbelievable|stunning|well done|oh no|how about that)?[.!?, -]*$/i;
   const line =
-    choice.split("{event}").length === 2 && allowed.test(reaction)
-      ? choice.replace("{event}", event)
+    template.split("{event}").length === 2 && allowed.test(reaction)
+      ? template.replace("{event}", event)
       : choices[(b.state.legal + b.runs) % 3];
   if (!ended(b.state)) return { line };
   const f = facts(b);
@@ -117,8 +123,8 @@ export async function answer(q: string, b: Delivery) {
       /^(?:what(?:'s| is) )?(?:the )?(?:current |live )?(?:score|total|scorecard)[ ?.!]*$/,
   };
   const key = await generate(
-    "Classify a supported current innings question. Return one key from the fact map or unknown. Refuse unrelated, speculative, historical, compound or player-specific questions. last means last completed over, wicket means last wicket taker.",
-    { question: q, facts: f },
+    "Classify this current innings cricket question. Return exactly one label from the given list or unknown. top means leading scorer, rate means run rate. Refuse unrelated, speculative, historical, compound or player-specific questions. last means last completed over, wicket means last wicket taker.",
+    { question: q, labels: Object.keys(f) },
   );
   const intent =
     key ||
@@ -127,7 +133,7 @@ export async function answer(q: string, b: Delivery) {
     ? f[intent as keyof typeof f]
     : refuse;
 }
-export async function safe(text: string) {
+export async function moderate(text: string) {
   if (
     /\b(fuck\w*|shit\w*|idiot\w*|asshole\w*|bitch\w*|moron\w*|stupid|bastard\w*|loser\w*|chutiya\w*|madarchod|kill yourself|kys|trash human)\b/i.test(
       text.normalize("NFKC"),
@@ -138,5 +144,9 @@ export async function safe(text: string) {
     "Moderate this cricket chat. Output allow for safe chat or block for insults, harassment, hate speech, abuse, threats or spam.",
     text,
   );
-  return verdict ? verdict.toLowerCase() === "allow" : !configured;
+  return verdict ? verdict.toLowerCase() === "allow" : configured ? null : true;
+}
+
+export async function safe(text: string) {
+  return (await moderate(text)) === true;
 }

@@ -115,8 +115,10 @@ export function facts(b: Delivery) {
       ? leaders + " leads with " + top + " runs."
       : "No batter has scored yet.",
     rate: "Run rate: " + b.runRate + " per over.",
-    sixes: b.sixes + " sixes this innings.",
-    fours: b.fours + " fours this innings.",
+    sixes:
+      b.sixes === 1 ? "1 six this innings." : b.sixes + " sixes this innings.",
+    fours:
+      b.fours === 1 ? "1 four this innings." : b.fours + " fours this innings.",
     last:
       b.lastOver === null
         ? "No completed over yet."

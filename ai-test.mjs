@@ -12,6 +12,8 @@ assert.match(
   (await ai.commentary(b)).line,
   /Brilliant! A. Desai scores 6 runs/,
 );
+next = "Brilliant! A. Desai scores 6 runs.";
+assert.equal((await ai.commentary(b)).line, next);
 next = "999 runs! {event}";
 assert.doesNotMatch((await ai.commentary(b)).line, /999/);
 next = "top";
@@ -35,3 +37,4 @@ assert.equal(await ai.safe("unknown"), false);
 console.log(
   "Mock Gemini commentary, summaries, moderation, error and grounding checks passed",
 );
+

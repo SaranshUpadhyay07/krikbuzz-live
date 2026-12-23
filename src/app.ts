@@ -271,14 +271,14 @@ api.post("/chat", async (req, res) => {
   if (typeof text !== "string" || !text.trim() || text.length > 280)
     return res.sendStatus(400);
   const { id: userId, name } = res.locals.user;
-  if (!(await ai.safe(text)))
-    return res
-      .status(ai.status.includes("unavailable") ? 503 : 422)
-      .json({
-        error: ai.status.includes("unavailable")
+  const allowed = await ai.moderate(text);
+  if (!allowed)
+    return res.status(allowed === null ? 503 : 422).json({
+      error:
+        allowed === null
           ? "Moderation unavailable. Try again shortly."
           : "Please keep chat respectful.",
-      });
+    });
   const saved = await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(1,${userId}::int)`;
     if (
