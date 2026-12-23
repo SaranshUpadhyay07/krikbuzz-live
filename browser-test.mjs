@@ -22,6 +22,17 @@ try {
   });
   page.setDefaultTimeout(9000);
   page.on("pageerror", (e) => console.error(e.message));
+  // Exercise the transcript handoff without recording a real microphone.
+  await page.addInitScript(() => {
+    window.SpeechRecognition = class {
+      start() {
+        this.onresult({
+          results: [[{ transcript: "Who is the top scorer?" }]],
+        });
+        this.onend();
+      }
+    };
+  });
   await page.goto("http://127.0.0.1:" + server.address().port);
   await page.getByText("Live now").waitFor();
   await page.screenshot({ path: "playwright-report/desktop.png" });
@@ -40,9 +51,16 @@ try {
   await page.getByText("Who is the least scorer?").click();
   await page.getByText(/Lowest score among batters/).waitFor();
   const question = page.getByPlaceholder("Ask about this match…");
-  await question.fill("Which batter is leading the run charts?");
+  await page.getByLabel("Voice question").click();
+  assert.equal(await question.inputValue(), "Who is the top scorer?");
   await question.press("Enter");
   await page.getByText(/leads with 5 runs/).waitFor();
+  await question.fill("Which batter is leading the run charts?");
+  await question.press("Enter");
+  await page
+    .getByText(/leads with 5 runs/)
+    .nth(1)
+    .waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: "playwright-report/mobile.png" });
   assert.ok(
@@ -56,6 +74,8 @@ try {
   await page.getByText(/Offline/).waitFor();
   await page.getByRole("button", { name: "Scorecard" }).click();
   await page.getByText("Extras").waitFor();
+  await page.context().setOffline(false);
+  await page.getByText("Live now").waitFor();
   console.log(
     "Browser desktop, mobile, auth, pick, chat, ask and offline scorecard passed",
   );
@@ -68,5 +88,3 @@ try {
   if (code === 0) process.exit(0);
   else setTimeout(() => process.exit(1), 200);
 }
-
-

@@ -247,7 +247,23 @@ function App() {
       setInput("");
     });
   }
+  const speech = useRef<any>(null);
+  const [listening, setListening] = useState(false);
+  useEffect(
+    () => () => {
+      const active = speech.current;
+      speech.current = null;
+      active?.abort();
+    },
+    [social, user],
+  );
+  useEffect(() => setListening(false), [social, user]);
   function voice() {
+    if (speech.current) {
+      speech.current.stop();
+      return;
+    }
+    setError("");
     const SR =
       (window as any).SpeechRecognition ||
       (window as any).webkitSpeechRecognition;
@@ -257,10 +273,33 @@ function App() {
       );
     const rec = new SR();
     rec.lang = "en-IN";
-    rec.onresult = (e: any) => setInput(e.results[0][0].transcript);
-    rec.onerror = () =>
-      setError("Voice input stopped. Check microphone access.");
-    rec.start();
+    speech.current = rec;
+    const finish = () => {
+      if (speech.current !== rec) return;
+      speech.current = null;
+      setListening(false);
+    };
+    rec.onresult = (e: any) => {
+      if (speech.current === rec)
+        setInput(e.results[0][0].transcript.slice(0, 200));
+    };
+    rec.onend = finish;
+    rec.onerror = (e: any) => {
+      if (speech.current !== rec) return;
+      finish();
+      setError(
+        e.error === "not-allowed"
+          ? "Allow microphone access or type your question."
+          : "Speech recognition stopped. Try again or type a question.",
+      );
+    };
+    try {
+      setListening(true);
+      rec.start();
+    } catch {
+      finish();
+      setError("Could not start speech recognition. Type a question instead.");
+    }
   }
   async function subscribe() {
     if (
@@ -270,6 +309,14 @@ function App() {
     )
       throw Error(
         "Push requires a supported browser, HTTPS or localhost, and server push keys.",
+      );
+    if (
+      !alerts &&
+      Notification.permission !== "granted" &&
+      (await Notification.requestPermission()) !== "granted"
+    )
+      throw Error(
+        "Allow notifications in your browser to receive wicket alerts.",
       );
     const sw = await navigator.serviceWorker.ready;
     const existing = await sw.pushManager.getSubscription();
@@ -660,7 +707,11 @@ function App() {
                 <input
                   aria-label={social}
                   placeholder={
-                    ask ? "Ask about this match…" : "Write a message…"
+                    listening
+                      ? "Listening…"
+                      : ask
+                        ? "Ask about this match…"
+                        : "Write a message…"
                   }
                   value={input}
                   maxLength={ask ? 200 : 280}
@@ -670,7 +721,9 @@ function App() {
                   <button
                     type="button"
                     onClick={voice}
-                    aria-label="Voice question"
+                    aria-pressed={listening}
+                    title={listening ? "Stop listening" : "Dictate a question"}
+                    aria-label={listening ? "Stop listening" : "Voice question"}
                   >
                     <Mic size={18} />
                   </button>
