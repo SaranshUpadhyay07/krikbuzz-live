@@ -1,1 +1,7 @@
 ALTER TABLE "Note" ADD COLUMN IF NOT EXISTS "source" TEXT NOT NULL DEFAULT 'legacy';
+
+CREATE TABLE IF NOT EXISTS "PushIdentity" (
+  "id" INTEGER PRIMARY KEY,
+  "publicKey" TEXT NOT NULL,
+  "privateKey" TEXT NOT NULL
+);

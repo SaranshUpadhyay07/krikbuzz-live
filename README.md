@@ -57,6 +57,6 @@ Build before running the standalone tests. Run the API and browser tests separat
 
 Set a random URL-safe `PG_PASSWORD` and a `JWT_SECRET` of at least 32 characters in the local environment. Stop the standalone app and run `docker compose up --build`. The two servers listen locally on ports 3000 and 3001. Only the primary generates deliveries.
 
-For a separate empty PostgreSQL database, apply `prisma/init.sql`, `prisma/live.sql` and `prisma/commentary.sql` in that order. Existing databases with the live tables need just the last script. Set `DATABASE_URL`, `JWT_SECRET`, `HOST` and `PORT`, then run `npm run serve` after building. Configure a WebSocket-capable proxy and HTTPS for public access. Use your own VAPID keys and contact for push.
+For a separate empty PostgreSQL database, apply `prisma/init.sql`, `prisma/live.sql` and `prisma/commentary.sql` in that order. Existing databases with the live tables need just the last script. Set `DATABASE_URL`, `JWT_SECRET`, `HOST` and `PORT`, then run `npm run serve` after building. Configure a WebSocket-capable proxy and HTTPS for public access. Set VAPID_CONTACT to your contact URL or mailto address. Without an explicit VAPID key pair, the server creates one in the private PushIdentity table. Protect database backups like other credentials. Changing the key pair requires a fresh browser subscription.
 
 See [Architecture](architechture.md) for the request flow, API contract and trade-offs.

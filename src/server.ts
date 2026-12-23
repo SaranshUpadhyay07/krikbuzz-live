@@ -1,8 +1,9 @@
-import { app, tick, db, flushCommentary } from "./app";
+import { app, tick, db, configurePush, flushCommentary } from "./app";
 import { connectBus } from "./bus";
 import { hub } from "./hub";
 async function start() {
   await db.$connect();
+  await configurePush();
   await connectBus();
   const port = Number(process.env.PORT || 3000);
   const server = app.listen(port, process.env.HOST || "127.0.0.1", () =>

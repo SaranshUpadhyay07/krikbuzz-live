@@ -3,6 +3,7 @@ import request from "supertest";
 import { createRequire } from "node:module";
 import "tsx/cjs";
 process.env.GEMINI_API_KEY = "";
+process.env.VAPID_PUBLIC_KEY = process.env.VAPID_PRIVATE_KEY = "";
 process.env.TEST_DB = "1";
 process.env.DATABASE_URL =
   "postgresql://postgres:postgres@127.0.0.1:55433/postgres?connection_limit=1";
@@ -27,6 +28,13 @@ try {
     2,
   );
   const api = request(app);
+  await require("./src/app.ts").configurePush();
+  const identity = await db.pushIdentity.findUniqueOrThrow({
+    where: { id: 1 },
+  });
+  const snapshot = await api.get("/api/matches/demo/snapshot").expect(200);
+  assert.equal(snapshot.body.pushKey, identity.publicKey);
+  assert.ok(!snapshot.text.includes(identity.privateKey));
   await api.get("/api/health").expect(200, { status: "ok" });
   const body = {
     email: "test@example.com",

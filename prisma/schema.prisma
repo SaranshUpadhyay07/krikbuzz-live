@@ -56,3 +56,9 @@ model Subscription {
   endpoint String @id
   payload  Json
 }
+
+model PushIdentity {
+  id Int @id
+  publicKey String
+  privateKey String
+}

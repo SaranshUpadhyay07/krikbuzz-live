@@ -86,19 +86,29 @@ export async function history(since: number, take?: number) {
 }
 const lock = (tx: Prisma.TransactionClient) =>
   tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(9021)`;
-const keys =
+let keys =
   process.env.VAPID_PRIVATE_KEY && process.env.VAPID_PUBLIC_KEY
     ? {
         privateKey: process.env.VAPID_PRIVATE_KEY,
         publicKey: process.env.VAPID_PUBLIC_KEY,
       }
     : undefined;
-if (keys)
+export async function configurePush() {
+  // One identity across restarts and replicas. Never return the private key.
+  if (!keys) {
+    const pair = push.generateVAPIDKeys();
+    await db.pushIdentity.createMany({
+      data: [{ id: 1, ...pair }],
+      skipDuplicates: true,
+    });
+    keys = await db.pushIdentity.findUniqueOrThrow({ where: { id: 1 } });
+  }
   push.setVapidDetails(
-    process.env.VAPID_CONTACT || "mailto:admin@example.com",
+    process.env.VAPID_CONTACT || "https://github.com/SaranshUpadhyay07",
     keys.publicKey,
     keys.privateKey,
   );
+}
 async function notify(body: string) {
   if (!keys) return;
   for (const s of await db.subscription.findMany()) {

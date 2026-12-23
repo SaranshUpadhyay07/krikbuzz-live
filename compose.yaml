@@ -31,7 +31,7 @@ services:
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
-      VAPID_CONTACT: ${VAPID_CONTACT:-mailto:admin@example.com}
+      VAPID_CONTACT: ${VAPID_CONTACT:-https://github.com/SaranshUpadhyay07}
   secondary:
     <<: *app
     ports: ["127.0.0.1:3001:3000"]
