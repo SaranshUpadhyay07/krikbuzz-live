@@ -9,4 +9,5 @@ RUN npm run build
 ENV HOST=0.0.0.0 PORT=3000
 USER node
 EXPOSE 3000
-CMD ["npm","run","serve"]
+CMD ["sh","-c","if [ \"$KRIKBUZZ_INIT_SCHEMA\" = 1 ]; then ./node_modules/.bin/prisma db push || exit $?; fi; exec node build/server.js"]
+
