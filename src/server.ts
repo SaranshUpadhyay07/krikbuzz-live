@@ -1,4 +1,4 @@
-import { app, tick, db } from "./app";
+import { app, tick, db, flushCommentary } from "./app";
 import { connectBus } from "./bus";
 import { hub } from "./hub";
 async function start() {
@@ -18,7 +18,19 @@ async function start() {
     }
     setTimeout(simulate, Math.max(100, 2500 - (Date.now() - t)));
   }
-  if (process.env.SIMULATOR !== "off") simulate();
+  async function processNotes() {
+    // Schedule after completion to keep just one provider request in flight.
+    try {
+      await flushCommentary();
+    } catch (e) {
+      console.error(e);
+    }
+    setTimeout(processNotes, 6500);
+  }
+  if (process.env.SIMULATOR !== "off") {
+    simulate();
+    if (process.env.GEMINI_API_KEY) setTimeout(processNotes, 5000);
+  }
 }
 start().catch((e) => {
   console.error(e);

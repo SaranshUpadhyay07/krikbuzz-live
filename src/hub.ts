@@ -42,6 +42,7 @@ export function hub(server: Server) {
       pending,
       alive: true,
     };
+    // Subscribe before reading history. A commit in both streams is deduplicated by seq.
     sessions.set(socket, state);
     socket.on("pong", () => (state.alive = true));
     socket.on("close", () => sessions.delete(socket));

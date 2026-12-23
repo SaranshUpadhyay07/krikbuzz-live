@@ -48,6 +48,7 @@ model Chat {
 model Note {
   seq     Int    @id
   line    String
+  source  String @default("legacy")
   summary Json?
 }
 

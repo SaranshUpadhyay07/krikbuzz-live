@@ -34,6 +34,7 @@ export function deliver(
   const runs = typeof result === "number" ? result : result === "W" ? 0 : 1;
   s.total += runs;
   if (result === "W") s.striker = ++s.wickets + 2;
+  // An odd run and the end of an over each swap ends. Together they cancel.
   if (legal && (runs % 2 === 1) !== (s.legal % 6 === 0))
     [s.striker, s.partner] = [s.partner, s.striker];
   return {

@@ -128,6 +128,7 @@ function App() {
     };
     window.addEventListener("expired", expire);
     function note(n: any) {
+      // An older ball may finish generating commentary after a newer one.
       setNotes((prev) => ({ ...prev, [n.seq]: n.line }));
       if (n.summary) setSummary(n.summary);
     }

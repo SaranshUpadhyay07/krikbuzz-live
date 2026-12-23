@@ -12,6 +12,7 @@ if (
     .rows[0].name
 )
   await db.exec(readFileSync("prisma/live.sql", "utf8"));
+await db.exec(readFileSync("prisma/commentary.sql","utf8"));
 const server = new PGLiteSocketServer({
   db,
   host: "127.0.0.1",

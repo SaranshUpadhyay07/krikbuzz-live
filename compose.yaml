@@ -7,6 +7,7 @@ services:
       - krikbuzz-pg:/var/lib/postgresql/data
       - ./prisma/init.sql:/docker-entrypoint-initdb.d/01-base.sql:ro
       - ./prisma/live.sql:/docker-entrypoint-initdb.d/02-live.sql:ro
+      - ./prisma/commentary.sql:/docker-entrypoint-initdb.d/03-commentary.sql:ro
     healthcheck:
       test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U postgres"]
       interval: 3s

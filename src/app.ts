@@ -3,7 +3,7 @@ import express from "express";
 import { PrismaClient, Prisma } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import argon from "argon2";
-import { advance, Delivery, buckets, points } from "./match";
+import { advance, Delivery, buckets, points, ended } from "./match";
 import * as ai from "./ai";
 import { publish } from "./bus";
 import * as push from "web-push";
@@ -131,20 +131,75 @@ export async function tick(
           data: { points: points(data.overRuns, bucket) },
         });
     }
-    return tx.ball.create({ data: { matchId, data } });
+    const saved = await tx.ball.create({ data: { matchId, data } });
+    // A crash after commit still leaves a readable line and a durable work item.
+    await tx.note.create({
+      data: {
+        seq: saved.seq,
+        line: ai.describe(data)[0],
+        source: ai.configured ? "pending" : "local",
+      },
+    });
+    return saved;
   });
   if (!row) return;
   const ball = message(row);
+  // Scores must reach fans even when the model takes several seconds.
   publish(ball);
   const b = read(row)!;
   if (b.result === "W") notify(ai.describe(b)[0]).catch(console.error);
-  ai.commentary(b)
-    .then(async (note) => {
-      const saved = await db.note.create({ data: { seq: row.seq, ...note } });
-      publish({ type: "commentary", mode: ai.status, ...saved });
-    })
-    .catch(console.error);
+  publish({
+    type: "commentary",
+    seq: row.seq,
+    line: ai.describe(b)[0],
+    source: ai.configured ? "pending" : "local",
+    mode: ai.status,
+  });
+  if (ended(b.state))
+    ai.summaryFor(b)
+      .then(async (summary) => {
+        const note = await db.note.update({
+          where: { seq: row.seq },
+          data: { summary },
+        });
+        publish({ type: "commentary", ...note, mode: ai.status });
+      })
+      .catch(console.error);
   return ball;
+}
+
+// Only the primary runs this worker. Read a few older jobs alongside live
+// deliveries so a backlog cannot starve the match currently on screen.
+export async function flushCommentary() {
+  const pending = { source: "pending" };
+  const recent = await db.note.findMany({
+    where: pending,
+    select: { seq: true },
+    orderBy: { seq: "desc" },
+    take: 6,
+  });
+  if (!recent.length) return 0;
+  const older = await db.note.findMany({
+    where: { ...pending, seq: { lt: recent.at(-1)!.seq } },
+    select: { seq: true },
+    orderBy: { seq: "asc" },
+    take: 4,
+  });
+  const rows = await db.ball.findMany({
+    where: { seq: { in: [...older, ...recent].map((n) => n.seq) } },
+    orderBy: { seq: "asc" },
+  });
+  const lines = await ai.lines(
+    rows.map((row) => ({ seq: row.seq, ball: read(row)! })),
+  );
+  for (const note of lines) {
+    const saved = await db.note.updateMany({
+      where: { seq: note.seq, ...pending },
+      data: { line: note.line, source: note.source },
+    });
+    if (saved.count) publish({ type: "commentary", mode: ai.status, ...note });
+  }
+  return lines.length;
 }
 app.get("/api/matches", async (_, res) => {
   const row = await latest();
@@ -237,6 +292,7 @@ api.post("/predictions", async (req, res) => {
     return res.sendStatus(400);
   const saved = await db.$transaction(async (tx) => {
     await lock(tx);
+    // The same lock guards tick(), so a first delivery cannot race this check.
     const window = read(await latest(tx))?.window || {
       game: 1,
       innings: 1,
