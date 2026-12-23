@@ -1,21 +1,80 @@
-# Krikbuzz Live | Day 1 lab
+# Krikbuzz Live
 
-Open this folder in VS Code. Node 22 and packages are already set up here. For a fresh checkout run npm ci and npx prisma generate. Create .env with DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/postgres?connection_limit=1 and a separate JWT_SECRET line with a random 48-byte hex value. Never commit .env.
+A mobile-first, simulated T20 match centre. Mumbai Waves bat first against Delhi Falcons. All players and results are fictional. The match ID stays `demo` across game resets. Scores, chat and picks are stored in PostgreSQL.
 
-## Run locally
-1. In terminal A run `npm.cmd run db`. Wait for Local database ready. PGlite stores data in .data and listens on loopback only. Use dummy credentials for this lab.
-2. In terminal B run `npm.cmd run dev`. Open http://127.0.0.1:3000/api/health then http://127.0.0.1:3000/api/matches. Refresh after three seconds.
-3. Run `npm.cmd test` for isolated checks on port 55433 and `npm.cmd run check` for TypeScript checks. Stop each running service with Ctrl+C.
+## Run on this Windows laptop
 
-## Read the code in this order
-1. [Node refresher](https://www.youtube.com/watch?v=ENrzD9HAZK4) and [Express Hello World](https://expressjs.com/en/starter/hello-world/). In src/server.ts listen opens port 3000. In src/app.ts app.get matches an HTTP method and path. req carries incoming data. res.json serializes an object and ends the response. The underscore names an unused parameter. Health checks the server only.
-2. [TypeScript everyday types](https://www.typescriptlang.org/docs/handbook/2/everyday-types.html). In src/game.ts as const keeps the exact permitted outcomes. The spread copies the previous score so you can test deliver without a server. At 5 legal balls a wide adds one run and leaves overs at 0.5. A legal single then changes overs to 1.0. Two strike changes cancel each other. Overs are cricket notation. Run rate uses total times six divided by legal balls.
-3. [PostgreSQL tutorial](https://www.postgresql.org/docs/current/tutorial.html). Compare prisma/schema.prisma with prisma/init.sql. User.email is unique even if two requests race. Ball.seq gives each event an ordered identifier. The compound index supports filtering by match then sequence. A JSON snapshot makes restart simple but costs storage. The local initializer runs once and does not migrate existing tables.
-4. [Promises](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Using_promises). Trace simulate to tick. Await pauses this function while Node can handle other requests. The transaction locks the scoring step, reads the latest score and saves one new delivery. A failure rolls back the write. The timer schedules another attempt 2.5 seconds after completion. Slow writes can exceed three seconds.
-5. In src/app.ts trace signup then login. Argon2id hashes the password. Login verifies the hash. JWT signs the user ID. The simulate route verifies the token and reads admin from the database. Read test.mjs to see why sending admin=true during signup fails to grant privileges.
+Double-click **Start-Krikbuzz.cmd** in this folder or run `npm.cmd start` after building. Wait for “Krikbuzz Live on port 3000” and open [the match centre](http://127.0.0.1:3000). Use one running copy. Ctrl+C stops a foreground server. Register via **Sign in → New here? Create an account**. Use a test email and an eight-character or longer password.
 
-## Practice
-Open /api/matches/demo/balls?since=0 and note the last seq. Substitute it for 0 after a few seconds. Why use gt instead of gte? Change gt to gte locally, run the tests and restore gt. The replay test should detect a duplicate.
+## Fresh checkout
 
-## Scope
-Single local simulator, numbered batters, simplified extras and wickets. No deployed service, UI, WebSocket, predictions, chat or Gemini yet. Review Prisma CLI dependency advisories before deployment.
+Use Node 22.21 or newer in the 22 series. In the repository root run
+
+```sh
+npm ci
+npx prisma generate
+npm run build
+npm start
+```
+
+On first local launch with no .env or DATABASE_URL the runner creates an ignored .env file, a random JWT secret and VAPID keys. It hosts PGlite on 127.0.0.1 port 55432 with disk storage under .data and serves the React bundle and WebSocket from one Express process. Do not copy an empty .env.example over the generated file. PGlite is intended for a trusted local machine. Do not expose its port. Never commit .env or .data.
+
+For development, stop the combined app first. Run `npm run db`, `npm run dev` and `npm run ui` in separate terminals. Visit the URL printed by Vite. After editing sources use `npm run build` before restarting the combined app.
+
+### Configuration
+
+* Add GEMINI_API_KEY to the backend .env and restart to enable Gemini. No keys belong in client code. GEMINI_MODEL overrides the default gemini-3.1-flash-lite. Confirm model access and billing before enabling continuous generation. At 2.5 seconds per ball expect about 1,440 commentary requests per hour, plus summaries, questions and chat. Only enable when authorized. Ball details, submitted chat and questions go to Google when enabled.
+* Without a key the UI displays Local rules. Local commentary templates, a limited phrase matcher and a basic abuse filter allow offline development. They cannot replace live Gemini evaluation. With a key, a failed provider call triggers a 30-second cooldown. Stats and commentary still have local fallbacks. Chat fails closed during provider outages.
+* For an admin demonstration sign up locally first. From a second terminal in this folder run `node admin.mjs your-own-test-email@example.com` using that registered email. Sign in again. Only promote a known account. The API rechecks roles in the database.
+* Voice input depends on browser speech recognition and microphone permission. Wicket push requires browser support, notification consent, valid VAPID keys and localhost or HTTPS. Set VAPID_CONTACT to a real mailto contact before public use. Supported push hosts are allowlisted. The offline view requires a prior online visit to the built site.
+
+## Demo sequence
+
+1. Open two windows, one private. Check that both scores move together. Join as different fans.
+2. Pick a bucket in one window. Watch it lock. After six legal balls compare the points and leaderboard. A precise pick gets 10, an adjacent pick gets 3 and the remaining pick gets 0.
+3. Send a message. Try “you idiot” and check the rejection. Ask “Who is the top scorer?” and compare with Scorecard. Ask a weather question and look for refusal.
+4. In browser developer tools use Offline, reload and inspect the saved scorecard. Restore networking. The score should catch up. Check the Network tab for /ws, seq and since.
+5. Review [the interview guide](WALKTHROUGH.md) for design decisions and limitations.
+
+## Verification
+
+Run tests separately. They use a temporary isolated database on port 55433. Avoid running two copies simultaneously.
+
+| Command | Scope |
+| --- | --- |
+| npm run check | Server and client TypeScript |
+| npm test | Scoring, auth, roles, predictions, replay, chat, Q&A and 50 WebSocket clients |
+| node ai-test.mjs | Mock Gemini responses, unsupported output and provider failure after build |
+| node browser-test.mjs | Built site in headless Microsoft Edge, desktop, mobile, login, pick, chat, Q&A and offline reload |
+
+Browser test screenshots go into playwright-report in this workspace. Use `node verify-live.mjs` with the local app running for an additional 50-client test with a deliberate disconnect. It compares event time to receipt time, so remote testing requires synchronized clocks. Run npm audit when preparing a release. Prisma 6 uses pinned overrides for deepmerge-ts and effect. Recheck those pins with any Prisma upgrade.
+
+## HTTP and socket contract
+
+Send JSON with Content-Type application/json. Include Authorization Bearer followed by the login token for protected actions. The actual header is `Authorization: Bearer <token>`. The prefix M below means /api/matches/demo.
+
+| Method and path | Input and response |
+| --- | --- |
+| GET /api/health | status ok |
+| POST /api/auth/signup | name, email, password → token and user |
+| POST /api/auth/login | email, password → token and user |
+| GET /api/matches | matches, latest delivery, AI mode |
+| GET M/balls?since=103 | balls after 103 in order |
+| GET M/snapshot | latest 60 balls, notes, chat, summary and public push key |
+| POST M/predictions | innings, over, bucket and optional game. Use 0-5, 6-10 or 11+ |
+| GET M/predictions | signed-in user's recent picks |
+| GET M/leaderboard | top 100 for current game |
+| GET or POST M/chat | recent messages or submit text |
+| POST M/ask | question → answer |
+| POST M/simulate | one extra delivery for admin |
+| POST M/subscribe or M/unsubscribe | push subscription or endpoint |
+| WS /ws?matchId=demo&since=103 | ball messages with seq, plus chat, ranking, commentary |
+
+## Hosting options
+
+No public deployment is needed to run locally. The evaluation checklist calls for a live link, so plan a persistent Node runtime with HTTP Upgrade support and managed PostgreSQL before final submission. A static upload alone cannot host the simulation. For an external empty database apply prisma/init.sql followed by prisma/live.sql once, configure DATABASE_URL and JWT_SECRET, then build and use `npm run serve` with HOST and PORT as required.
+
+For the optional Docker topology, define a random URL-safe PG_PASSWORD and JWT_SECRET of at least 32 characters in .env. Run `docker compose up --build`. The first PostgreSQL initialization applies both schema files. Local ports 3000 and 3001 share PostgreSQL and Redis. Only the primary runs the simulator. Stop the standalone server before using these ports. Verify both instances receive each event and test reconnection through the actual proxy. This configuration has not been run on this machine.
+
+Before public exposure add TLS, appropriate request and quota limits, origin controls, session hardening, backups, log retention and operational monitoring. Load-test from outside the hosting region and check WebSocket timeouts. No external submission or deployment is included.
+

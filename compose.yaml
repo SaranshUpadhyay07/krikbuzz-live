@@ -1,0 +1,41 @@
+services:
+  pg:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?Set PG_PASSWORD}
+    volumes:
+      - krikbuzz-pg:/var/lib/postgresql/data
+      - ./prisma/init.sql:/docker-entrypoint-initdb.d/01-base.sql:ro
+      - ./prisma/live.sql:/docker-entrypoint-initdb.d/02-live.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+  primary: &app
+    build: .
+    depends_on:
+      pg:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    ports: ["127.0.0.1:3000:3000"]
+    environment: &config
+      DATABASE_URL: postgresql://postgres:${PG_PASSWORD}@pg:5432/postgres
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_CONTACT: ${VAPID_CONTACT:-mailto:admin@example.com}
+  secondary:
+    <<: *app
+    ports: ["127.0.0.1:3001:3000"]
+    environment:
+      <<: *config
+      SIMULATOR: "off"
+volumes:
+  krikbuzz-pg:
