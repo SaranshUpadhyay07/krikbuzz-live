@@ -24,7 +24,7 @@ flowchart LR
 
 ## From a timer to the scoreboard
 
-[server.ts](src/server.ts) schedules a delivery roughly every 2.5 seconds. It schedules against the previous event timestamp. If the database lock check finds a recent ball, it checks again after 150 ms. A slow database or a paused host can still delay the feed.
+[server.ts](src/server.ts) schedules a delivery roughly every 2 seconds. It schedules against the previous event timestamp. If the database lock check finds a recent ball, it checks again after 150 ms. A slow database or a paused host can still delay the feed.
 
 The timer and the admin endpoint both call `tick()` in [app.ts](src/app.ts). The transaction takes an advisory lock, reads the latest state and invokes [game.ts](src/game.ts) and [match.ts](src/match.ts). The scoring functions handle strike changes, extras, wickets, free hits and the chase. The simulation uses simplified dismissals and one-run extras. It doesn’t model run-outs, byes or rain adjustments.
 

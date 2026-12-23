@@ -6,7 +6,7 @@ Open the match in two windows. Register two fans and choose different buckets fo
 
 ## Follow one delivery
 
-1. **src/server.ts** schedules one tick about every 2.5 seconds. The timer subtracts elapsed work from the delay. Watch for slow commits and event-loop stalls. Timers cannot guarantee deadlines.
+1. **src/server.ts** schedules one tick about every 2 seconds. The timer subtracts elapsed work from the delay. Watch for slow commits and event-loop stalls. Timers cannot guarantee deadlines.
 2. **src/app.ts** takes a PostgreSQL transaction-scoped advisory lock. Admin simulation, automatic delivery generation and prediction writes all coordinate on the same lock. The database commit is the point that makes a ball visible. The same transaction awards points on closure of an over.
 3. **src/game.ts** updates legal balls, wickets, strike and free hits. **src/match.ts** derives batter statistics, next prediction window and the current innings facts. A six-ball over counts legal deliveries. A wide or no-ball still gets a sequence number. A free hit suppresses simulated bowler wickets. This T20 model excludes byes, run-outs, weather, super overs and complex extras.
 4. **src/bus.ts** pushes locally and optionally through Redis. **src/hub.ts** sends ordered JSON messages. Every browser can display the score before commentary arrives. **src/ai.ts** processes the same delivery asynchronously and publishes a separate note keyed by seq.

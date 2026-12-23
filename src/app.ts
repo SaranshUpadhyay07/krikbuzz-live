@@ -132,30 +132,41 @@ export async function tick(
     await lock(tx);
     const prev = await latest(tx);
     const old = read(prev);
-    if (automatic && old && Date.now() - old.time < 2200) return null;
+    if (automatic && old && Date.now() - old.time < 1700) return null;
     const data = advance(old, outcome);
     if (!old && prev)
       data.state.game = data.window.game = (prev.data as any).state.game + 1;
     const { game, innings } = data.state;
-    if (data.closed) {
-      const where = { game, innings, over: data.over, points: null };
-      for (const bucket of buckets)
-        await tx.prediction.updateMany({
-          where: { ...where, bucket },
-          data: { points: points(data.overRuns, bucket) },
-        });
-    }
-    const saved = await tx.ball.create({ data: { matchId, data } });
-    // A crash after commit still leaves a readable line and a durable work item.
     const cached = ai.cachedLine(data);
-    await tx.note.create({
-      data: {
-        seq: saved.seq,
-        line: cached ?? ai.describe(data)[0],
-        source: cached ? "gemini-cache" : ai.configured ? "pending" : "local",
-      },
-    });
-    return saved;
+    const line = cached ?? ai.describe(data)[0];
+    const source = cached
+      ? "gemini-cache"
+      : ai.configured
+        ? "pending"
+        : "local";
+
+    // One round trip under the match lock. The note, over points and ball
+    // either commit together or all roll back. Broadcast only after commit.
+    const scoring = data.closed
+      ? Prisma.sql`
+      , scored AS (
+        UPDATE "Prediction" SET points = CASE bucket
+          WHEN '0-5' THEN ${points(data.overRuns, "0-5")}::int
+          WHEN '6-10' THEN ${points(data.overRuns, "6-10")}::int
+          WHEN '11+' THEN ${points(data.overRuns, "11+")}::int END
+        WHERE game=${game} AND innings=${innings} AND "over"=${data.over}
+          AND points IS NULL
+      )`
+      : Prisma.empty;
+    const [note] = await tx.$queryRaw<{ seq: number }[]>`
+      WITH ball AS (
+        INSERT INTO "Ball" ("matchId", data)
+        VALUES (${matchId}, ${JSON.stringify(data)}::jsonb)
+        RETURNING seq
+      ) ${scoring}
+      INSERT INTO "Note" (seq,line,source)
+      SELECT seq, ${line}, ${source} FROM ball RETURNING seq`;
+    return { seq: note.seq, data, line, source };
   });
   if (!row) return;
   const ball = message(row);
@@ -163,12 +174,11 @@ export async function tick(
   publish(ball);
   const b = read(row)!;
   if (b.result === "W") notify(ai.describe(b)[0]).catch(console.error);
-  const cached = ai.cachedLine(b);
   publish({
     type: "commentary",
     seq: row.seq,
-    line: cached ?? ai.describe(b)[0],
-    source: cached ? "gemini-cache" : ai.configured ? "pending" : "local",
+    line: row.line,
+    source: row.source,
     mode: ai.status,
   });
   if (ended(b.state))

@@ -20,7 +20,7 @@ async function start() {
       const ball = await tick(true);
       // Anchor the next delivery to the committed event's timestamp. A late
       // database read must not make the next tick early and skip a full slot.
-      if (ball) delay = Math.max(100, ball.time + 2500 - Date.now());
+      if (ball) delay = Math.max(100, ball.time + 2000 - Date.now());
     } catch (e) {
       console.error(e);
     }

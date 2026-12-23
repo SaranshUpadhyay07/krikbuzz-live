@@ -62,10 +62,10 @@ try {
   };
   for (let d = 1; d <= 16; d++) {
     const before = calls;
-    for (let i = 0; i < 34560; i += 3) {
+    for (let i = 0; i < 43200; i += 3) {
       const batch = [];
       for (let j = 0; j < 3; j++) {
-        now += 2500;
+        now += 2000;
         b = advance(b);
         seq++;
         if (!ai.cachedLine(b)) batch.push({ seq, ball: b });
