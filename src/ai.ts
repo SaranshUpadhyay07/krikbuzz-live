@@ -3,17 +3,23 @@ import { Delivery, facts } from "./match";
 export const configured = !!process.env.GEMINI_API_KEY;
 export let status = configured ? "Gemini configured" : "Local rules";
 const cooldown = new Map<string, number>();
+const quotaCooldown = new Map<string, number>();
 async function generate(
   task: string,
   input: unknown,
-  options?: Record<string, string[]>,
+  options?: Record<string, string[]> | string[],
 ) {
-  if (!configured || Date.now() < (cooldown.get(task) ?? 0)) return "";
+  const model = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
+  if (
+    !configured ||
+    Date.now() <
+      Math.max(cooldown.get(task) ?? 0, quotaCooldown.get(model) ?? 0)
+  )
+    return "";
   // One slow ball should not disable the rest of the over.
   const attempts = options ? 2 : 1;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
-      const model = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
       const res = await fetch(
         "https://generativelanguage.googleapis.com/v1beta/models/" +
           encodeURIComponent(model) +
@@ -38,21 +44,26 @@ async function generate(
             contents: [{ parts: [{ text: JSON.stringify(input) }] }],
             generationConfig: {
               temperature: 0.1,
-              ...(options
+              ...(Array.isArray(options)
                 ? {
-                    responseMimeType: "application/json",
-                    responseSchema: {
-                      type: "OBJECT",
-                      properties: Object.fromEntries(
-                        Object.entries(options).map(([key, values]) => [
-                          key,
-                          { type: "STRING", enum: values },
-                        ]),
-                      ),
-                      required: Object.keys(options),
-                    },
+                    responseMimeType: "text/x.enum",
+                    responseSchema: { type: "STRING", enum: options },
                   }
-                : {}),
+                : options
+                  ? {
+                      responseMimeType: "application/json",
+                      responseSchema: {
+                        type: "OBJECT",
+                        properties: Object.fromEntries(
+                          Object.entries(options).map(([key, values]) => [
+                            key,
+                            { type: "STRING", enum: values },
+                          ]),
+                        ),
+                        required: Object.keys(options),
+                      },
+                    }
+                  : {}),
               ...(model === "gemini-3.1-flash-lite"
                 ? { thinkingConfig: { thinkingLevel: "minimal" } }
                 : {}),
@@ -66,15 +77,51 @@ async function generate(
           (res.status >= 400 && res.status < 500 && res.status !== 408)
         ) {
           const retry = Number(res.headers.get("retry-after"));
-          cooldown.set(task, Date.now() + 1000 * (retry > 0 ? retry : 30));
+          if (res.status === 429) {
+            const body = await res.json().catch(() => null);
+            const details: {
+              retryDelay?: string;
+              violations?: { quotaId?: string }[];
+            }[] = body?.error?.details ?? [];
+            const seconds = Number(
+              details.find((d) => d.retryDelay)?.retryDelay?.replace(/s$/, ""),
+            );
+            const daily = details.some((d) =>
+              d.violations?.some((v) => /PerDay/i.test(v.quotaId ?? "")),
+            );
+            const pause =
+              Math.max(retry || 0, seconds || 0) || (daily ? 3600 : 30);
+            quotaCooldown.set(model, Date.now() + pause * 1000);
+            console.warn("Gemini quota exceeded", {
+              model,
+              daily,
+              retryAfterSeconds: pause,
+            });
+          } else {
+            cooldown.set(task, Date.now() + 30000);
+            console.warn("Gemini HTTP error", { model, status: res.status });
+          }
           status = "Local rules · Gemini unavailable";
           return "";
         }
         throw Error("Temporary provider error");
       }
       const data: any = await res.json();
-      const reply = data.candidates[0].content.parts.at(-1).text.trim();
-      if (options) {
+      const candidate = data.candidates?.[0];
+      if (
+        Array.isArray(options) &&
+        (data.promptFeedback?.blockReason === "SAFETY" ||
+          candidate?.finishReason === "SAFETY")
+      )
+        return "block";
+      const reply = candidate?.content?.parts
+        ?.filter((part: { thought?: boolean }) => !part.thought)
+        .at(-1)
+        ?.text?.trim();
+      if (!reply) throw Error("Empty provider response");
+      if (Array.isArray(options)) {
+        if (!options.includes(reply)) throw Error("Invalid verdict");
+      } else if (options) {
         const selected = JSON.parse(reply);
         for (const [key, values] of Object.entries(options)) {
           if (!values.includes(selected[key]))
@@ -83,7 +130,7 @@ async function generate(
       }
       status = "Gemini";
       return reply as string;
-    } catch {
+    } catch (error) {
       if (attempt < attempts) {
         await new Promise((resolve) =>
           setTimeout(resolve, 500 + Math.random() * 500),
@@ -91,6 +138,10 @@ async function generate(
         continue;
       }
       status = "Local rules · Gemini unavailable";
+      console.warn("Gemini request failed", {
+        model,
+        reason: error instanceof Error ? error.name : "UnknownError",
+      });
       if (!options) cooldown.set(task, Date.now() + 30000);
     }
   }
@@ -201,6 +252,7 @@ export async function moderate(text: string) {
   const verdict = await generate(
     "Moderate this cricket chat. Output allow for safe chat or block for insults, harassment, hate speech, abuse, threats or spam.",
     text,
+    ["allow", "block"],
   );
   return verdict ? verdict.toLowerCase() === "allow" : configured ? null : true;
 }

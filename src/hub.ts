@@ -9,7 +9,7 @@ export function hub(server: Server) {
     { last: number; pending: any[] | null; alive: boolean }
   >();
   const reading = new Map<number, ReturnType<typeof history>>();
-  function send(socket: WebSocket, data: any) {
+  function send(socket: WebSocket, data: any, frame = JSON.stringify(data)) {
     const state = sessions.get(socket);
     if (!state || socket.readyState !== WebSocket.OPEN) return;
     if (socket.bufferedAmount > 4e6) return socket.close(1013);
@@ -17,12 +17,13 @@ export function hub(server: Server) {
       if (data.seq <= state.last) return;
       state.last = data.seq;
     }
-    socket.send(JSON.stringify(data));
+    socket.send(frame);
   }
   const broadcast = (data: any) => {
+    const frame = JSON.stringify(data);
     for (const [socket, state] of sessions) {
       if (state.pending) state.pending.push(data);
-      else send(socket, data);
+      else send(socket, data, frame);
     }
   };
   events.on("event", broadcast);

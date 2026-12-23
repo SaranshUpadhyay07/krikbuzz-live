@@ -3,6 +3,22 @@ import assert from "node:assert/strict";
 const base = new URL(process.argv[2] || "http://127.0.0.1:3000/");
 const url = new URL("/ws", base);
 url.protocol = base.protocol === "https:" ? "wss:" : "ws:";
+// The server timestamp falls between each request's send and receive times.
+let offsetMin = -Infinity;
+let offsetMax = Infinity;
+for (let i = 0; i < 8; i++) {
+  const start = Date.now();
+  const response = await fetch(new URL("/api/clock", base), {
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw Error("Clock check HTTP " + response.status);
+  const { time } = await response.json();
+  const end = Date.now();
+  assert.ok(Number.isFinite(time), "Invalid server clock");
+  offsetMin = Math.max(offsetMin, time - end);
+  offsetMax = Math.min(offsetMax, time - start);
+}
+assert.ok(offsetMin <= offsetMax, "Clock offset changed during probe");
 const snapshot = await (
   await fetch(new URL("/api/matches/demo/snapshot", base))
 ).json();
@@ -42,14 +58,14 @@ for (const f of fans)
     f.seen.slice(0, 4).map((b) => b.seq),
     seqs,
   );
-const max = Math.max(
+const rawMax = Math.max(
   ...fans.flatMap((f) => f.seen.slice(1, 4).map((b) => b.elapsed)),
 );
 console.log(
   "50 clients, same sequences",
   seqs,
-  "max after first delivery (ms)",
-  max,
+  "clock-adjusted maximum bounds (ms)",
+  [Math.max(0, rawMax + offsetMin), rawMax + offsetMax],
 );
 fans[0].ws.terminate();
 await waitFor(() => fans[1].seen.length >= 6);
@@ -62,4 +78,7 @@ assert.deepEqual(
 console.log("Reconnect delivered missing balls and resumed live");
 sockets.forEach((s) => s.terminate());
 clearTimeout(stop);
-assert.ok(max >= 0 && max < 1000, "Check host clock sync and latency");
+assert.ok(
+  rawMax + offsetMax < 1000,
+  "This sample did not establish an upper bound below one second",
+);

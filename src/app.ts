@@ -13,6 +13,9 @@ const secret = process.env.JWT_SECRET || "";
 if (secret.length < 32) throw Error("Set JWT_SECRET");
 app.use(express.json({ limit: "8kb" }));
 app.get("/api/health", (_, res) => res.json({ status: "ok" }));
+app.get("/api/clock", (_, res) => {
+  res.set("Cache-Control", "no-store").json({ time: Date.now() });
+});
 
 for (const action of ["signup", "login"]) {
   app.post("/api/auth/" + action, async (req, res) => {
