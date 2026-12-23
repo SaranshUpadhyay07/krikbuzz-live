@@ -1,0 +1,664 @@
+@import "tailwindcss";
+:root {
+  font:
+    15px/1.45 "Segoe UI",
+    Arial,
+    sans-serif;
+  color: #142238;
+  background: #f3f5f8;
+  --lime: #c1f856;
+  --ink: #101b2b;
+  --muted: #607086;
+  --line: #e4e9ef;
+}
+* {
+  box-sizing: border-box;
+}
+button,
+summary {
+  cursor: pointer;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+button:focus-visible,
+summary:focus-visible,
+input:focus-visible {
+  outline: 3px solid #4d91fb;
+  outline-offset: 2px;
+}
+header {
+  background: var(--ink);
+  color: white;
+}
+nav,
+main {
+  max-width: 1120px;
+  margin: auto;
+  padding: 0 26px;
+}
+nav,
+.row,
+.brand,
+h2,
+.team,
+.score,
+.options,
+.chips,
+.tabs,
+.send,
+.status {
+  display: flex;
+  align-items: center;
+}
+nav,
+.row {
+  justify-content: space-between;
+  gap: 12px;
+}
+nav {
+  height: 72px;
+}
+.brand {
+  font-size: 25px;
+  letter-spacing: -1px;
+  gap: 9px;
+  font-weight: 800;
+}
+.brand img {
+  width: 35px;
+}
+.brand i {
+  font-size: 11px;
+  letter-spacing: 1.2px;
+  color: var(--lime);
+  font-style: normal;
+  margin-top: 7px;
+}
+.lime,
+.account,
+.admin {
+  padding: 10px 19px;
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--lime);
+  font-size: 14px;
+}
+.account {
+  background: #ffffff16;
+  color: white;
+}
+.lime:hover,
+.submit:hover {
+  background: #acf32a;
+}
+.bell {
+  padding: 10px;
+}
+.bell.on {
+  color: var(--lime);
+}
+.title {
+  margin: 28px 0 20px;
+}
+.eyebrow,
+.small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+}
+h1 {
+  font-size: 32px;
+  letter-spacing: -1.2px;
+  font-weight: 750;
+  line-height: 1.25;
+  margin-top: 4px;
+}
+.status {
+  font-size: 13px;
+  font-weight: 650;
+  gap: 7px;
+  color: #944412;
+  background: #ffedda;
+  border-radius: 24px;
+  padding: 7px 13px;
+}
+.live {
+  background: #dcf5ea;
+  color: #087449;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(350px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.left,
+.prediction,
+.feed,
+.community {
+  min-width: 0;
+}
+.left {
+  grid-row: 1/3;
+}
+.prediction,
+.community {
+  grid-column: 2;
+}
+.community {
+  grid-row: 2/5;
+}
+.feed {
+  grid-column: 1;
+  grid-row: 3/6;
+}
+.card,
+.hero {
+  border-radius: 19px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: white;
+  box-shadow: 0 3px 8px #15293704;
+}
+.hero {
+  position: relative;
+  background: var(--ink);
+  color: white;
+  border: none;
+}
+.ground,
+.hero:before {
+  position: absolute;
+  inset: 0 0 56px;
+  width: 100%;
+  height: calc(100% - 56px);
+}
+.hero:before {
+  content: "";
+  z-index: 1;
+  background: linear-gradient(95deg, #102036 10%, #102139e8 36%, #19325422 90%);
+}
+.heroBody,
+.over {
+  position: relative;
+  z-index: 2;
+}
+.heroBody {
+  padding: 23px 27px;
+}
+.meta {
+  font-size: 12px;
+  color: #e1edff;
+}
+.dot {
+  display: inline-block;
+  background: var(--lime);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.team {
+  font-size: 21px;
+  font-weight: 650;
+  gap: 10px;
+  margin: 24px 0 3px;
+}
+.team svg {
+  color: #91d5ff;
+  width: 27px;
+  height: 27px;
+}
+.score {
+  font-size: clamp(52px, 6vw, 76px);
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -3px;
+  font-variant-numeric: tabular-nums;
+}
+.score em {
+  color: var(--lime);
+  font-style: normal;
+}
+.score small {
+  font-size: 17px;
+  margin: 20px 0 0 14px;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+.opponent {
+  margin-top: 12px;
+  font-size: 14px;
+  color: #dae5f5;
+}
+.chase {
+  font-size: 13px;
+  color: var(--lime);
+  margin-top: 12px;
+  font-weight: 600;
+}
+.over {
+  background: #101b2b;
+  padding: 14px 26px;
+  font-size: 13px;
+  min-height: 58px;
+}
+.over strong {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.chips {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.chip {
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: 13px;
+  display: inline-grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  background: #e9eef4;
+  color: #27384f;
+}
+.over .chip {
+  background: #2f3d52;
+  color: white;
+}
+.chip.c4 {
+  background: #72d6ff;
+  color: #092c46;
+}
+.chip.c6 {
+  background: var(--lime);
+  color: #15251b;
+}
+.chip.cW {
+  background: #ff766e;
+  color: #390602;
+}
+.chip.cwd,
+.chip.cnb {
+  background: #ffd68a;
+  color: #512f11;
+}
+.bat {
+  padding: 18px 24px;
+  margin-top: 15px;
+}
+.batter {
+  margin-top: 7px;
+  font-size: 14px;
+}
+.batter i {
+  color: #02805c;
+}
+.bowler {
+  border-top: 1px solid var(--line);
+  padding-top: 11px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.prediction {
+  padding: 23px;
+}
+h2 {
+  font-size: 19px;
+  letter-spacing: -0.5px;
+  gap: 9px;
+  font-weight: 700;
+}
+h2 svg {
+  width: 21px;
+}
+.badge {
+  background: #edfad4;
+  color: #446416;
+  font-size: 11px;
+  margin-left: auto;
+  padding: 5px 9px;
+  border-radius: 6px;
+  letter-spacing: 0.4px;
+}
+.prediction p {
+  margin: 17px 0 14px;
+  font-weight: 500;
+}
+.options {
+  gap: 9px;
+}
+.options button {
+  background: #f7f9fc;
+  border: 1px solid #d8e0eb;
+  flex: 1;
+  height: 48px;
+  border-radius: 11px;
+  font-size: 17px;
+}
+.options button:not(:disabled):hover,
+.options .picked {
+  background: var(--lime);
+  border-color: #99cf31;
+  opacity: 1;
+}
+.muted,
+.foot {
+  color: var(--muted);
+  font-size: 12px;
+}
+.prediction .muted {
+  margin-top: 14px;
+}
+.result {
+  font-size: 13px;
+  margin-top: 9px;
+}
+.result b {
+  float: right;
+  color: #067750;
+}
+.tabs {
+  border-bottom: 1px solid var(--line);
+  padding: 0 18px;
+  gap: 22px;
+}
+.tabs button {
+  font-size: 14px;
+  color: var(--muted);
+  height: 56px;
+  border-bottom: 3px solid transparent;
+  padding: 3px 3px 0;
+}
+.tabs svg {
+  width: 17px;
+}
+.tabs [aria-pressed="true"] {
+  border-color: #8ec831;
+  color: var(--ink);
+}
+article {
+  display: grid;
+  grid-template-columns: 34px 32px 1fr;
+  gap: 13px;
+  padding: 17px 22px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  align-items: start;
+}
+article > span:first-child,
+article p {
+  color: var(--muted);
+}
+article p {
+  margin-top: 3px;
+}
+article .chip {
+  margin-top: 3px;
+}
+.entry,
+details {
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--line);
+}
+details {
+  background: #f3fae9;
+}
+.conversation {
+  height: 285px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 18px;
+}
+.empty {
+  padding: 40px 15px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+.empty svg {
+  margin: 15px auto;
+  color: #8295b3;
+}
+.empty b {
+  color: #253952;
+  font-size: 16px;
+}
+.empty p {
+  margin-top: 5px;
+}
+.msg,
+.reply,
+.question {
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+.msg time {
+  margin-left: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.suggest,
+.question,
+.reply {
+  background: #f1f5fa;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 14px;
+  margin-top: 10px;
+}
+.suggest {
+  width: 100%;
+  justify-content: space-between;
+}
+.reply {
+  background: #eef9dd;
+}
+.send {
+  margin: 0 16px;
+  gap: 8px;
+  border-radius: 12px;
+  border: 1px solid #d5dde6;
+  padding: 6px 6px 6px 12px;
+}
+.send input {
+  flex: 1;
+  min-width: 0;
+}
+.submit {
+  background: var(--lime);
+  padding: 10px;
+  border-radius: 8px;
+}
+.foot {
+  text-align: center;
+  padding: 12px;
+}
+dialog {
+  padding: 28px;
+  margin: auto;
+  width: min(400px, 94vw);
+  border: none;
+  border-radius: 20px;
+  color: var(--ink);
+}
+dialog::backdrop {
+  background: #0c162b99;
+  backdrop-filter: blur(4px);
+}
+dialog form {
+  display: grid;
+  gap: 17px;
+}
+dialog input {
+  display: block;
+  width: 100%;
+  border: 1px solid #ccd6e2;
+  margin-top: 5px;
+  border-radius: 10px;
+  padding: 12px;
+}
+dialog p,
+dialog label {
+  font-size: 14px;
+  color: var(--muted);
+}
+.error {
+  background: #ffebe9;
+  color: #922a2a;
+  padding: 12px;
+  border-radius: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+main > .error {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  min-width: 300px;
+}
+main {
+  padding-bottom: 45px;
+}
+.waiting,
+.admin {
+  padding: 22px;
+  margin-top: 18px;
+}
+@media (max-width: 850px) {
+  .layout {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .layout > * {
+    width: 100%;
+  }
+  .community {
+    order: 3;
+  }
+  .feed {
+    order: 4;
+  }
+  main,
+  nav {
+    max-width: 650px;
+    padding-inline: 14px;
+  }
+  nav {
+    height: 62px;
+  }
+  .brand {
+    font-size: 21px;
+    gap: 6px;
+  }
+  .brand img {
+    width: 30px;
+  }
+  .brand i {
+    font-size: 9px;
+  }
+  nav .row {
+    gap: 2px;
+  }
+  .account,
+  .lime {
+    padding: 8px 11px;
+    font-size: 13px;
+  }
+  .account {
+    max-width: 104px;
+    overflow: hidden;
+  }
+  .title {
+    margin: 19px 0 14px;
+  }
+  h1 {
+    font-size: 26px;
+  }
+  .status {
+    font-size: 11px;
+    padding: 6px 9px;
+  }
+  .heroBody,
+  .prediction,
+  .bat {
+    padding: 16px;
+  }
+  .heroBody {
+    background: linear-gradient(90deg, #142640aa, transparent);
+  }
+  .team {
+    margin-top: 17px;
+    font-size: 18px;
+  }
+  .score small {
+    font-size: 14px;
+  }
+  .meta {
+    font-size: 11px;
+  }
+  .over {
+    padding: 11px 13px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .over b {
+    white-space: nowrap;
+  }
+  .chips {
+    gap: 4px;
+  }
+  .chip {
+    width: 25px;
+    height: 25px;
+    font-size: 12px;
+  }
+  .tabs {
+    gap: 14px;
+    padding: 0 12px;
+  }
+  .tabs button {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .conversation {
+    height: 202px;
+  }
+  .empty {
+    padding: 10px;
+  }
+  .bat {
+    margin-top: 10px;
+  }
+  article {
+    padding: 14px;
+    gap: 7px;
+  }
+}
+@media (max-width: 400px) {
+  .feed .tabs svg {
+    display: none;
+  }
+  .brand i {
+    display: none;
+  }
+  .over strong {
+    font-size: 11px;
+  }
+}
