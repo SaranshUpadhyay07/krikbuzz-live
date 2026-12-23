@@ -354,6 +354,16 @@ api.post("/chat", async (req, res) => {
   if (typeof text !== "string" || !text.trim() || text.length > 280)
     return res.sendStatus(400);
   const { id: userId, name } = res.locals.user;
+  // Avoid paying for a verdict on a message we already know must be refused.
+  // The locked check below still arbitrates simultaneous requests.
+  if (
+    (await db.chat.count({
+      where: { userId, time: { gt: new Date(Date.now() - 10000) } },
+    })) >= 5
+  )
+    return res
+      .status(429)
+      .json({ error: "Five messages per 10 seconds. Please wait." });
   const allowed = await ai.moderate(text);
   if (!allowed)
     return res.status(allowed === null ? 503 : 422).json({

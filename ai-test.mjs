@@ -22,8 +22,14 @@ assert.equal(lines[0].line, "Brilliant! A. Desai scores 6 runs.");
 assert.equal(lines[1].seq, 13);
 assert.match(lines[1].line, /is out/);
 assert.equal(lines[0].source, "gemini");
+const repeated = await ai.lines([{ seq: 14, ball: b }]);
+assert.equal(repeated[0].seq, 14);
+assert.equal(repeated[0].source, "gemini-cache");
+assert.equal(repeated[0].line, lines[0].line);
+assert.equal(calls, 2);
+const unseen = [{ seq: 12, ball: advance(undefined, 1) }];
 next = JSON.stringify({ ball_12: "999 runs!", ball_13: "Brilliant!" });
-assert.deepEqual(await ai.lines(batch), []);
+assert.deepEqual(await ai.lines(unseen), []);
 next = "top";
 assert.match(await ai.answer("leader?", b), /6 runs/);
 next = "fake statistic 123";
@@ -32,6 +38,11 @@ next = "block";
 assert.equal(await ai.safe("an inappropriate comment"), false);
 next = "allow";
 assert.equal(await ai.safe("Nice game!"), true);
+const before = calls;
+await Promise.all([ai.safe("Nice game!"), ai.safe("Nice game!")]);
+assert.equal(calls, before);
+await Promise.all([ai.safe("Go team!"), ai.safe("Go team!")]);
+assert.equal(calls, before + 1);
 next = "012";
 assert.equal((await ai.summaryFor(b)).length, 3);
 globalThis.fetch = async () => {
@@ -43,8 +54,8 @@ globalThis.fetch = async () => {
   calls++;
   return new Response("", { status: 429, headers: { "retry-after": "60" } });
 };
-assert.deepEqual(await ai.lines(batch), []);
-assert.deepEqual(await ai.lines(batch), []);
+assert.deepEqual(await ai.lines(unseen), []);
+assert.deepEqual(await ai.lines(unseen), []);
 assert.equal(calls, 1);
 console.log(
   "Batch order, retry, invalid reaction, quota, summaries, moderation and grounding passed",

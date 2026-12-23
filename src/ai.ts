@@ -4,6 +4,29 @@ export const configured = !!process.env.GEMINI_API_KEY;
 export let status = configured ? "Gemini configured" : "Local rules";
 const cooldown = new Map<string, number>();
 const quotaCooldown = new Map<string, number>();
+// Only cache provider decisions. Scores and player statistics are always read
+// from the current snapshot. Share concurrent requests, never cache failures.
+function memoizeDecision(limit: number, ttl: number) {
+  const cache = new Map<string, { until: number; result: Promise<string> }>();
+  return (key: string, run: () => Promise<string>) => {
+    const hit = cache.get(key);
+    if (hit && hit.until > Date.now()) return hit.result;
+    if (cache.size >= limit) cache.delete(cache.keys().next().value!);
+    const result = run();
+    cache.set(key, { until: Date.now() + ttl, result });
+    const discard = () => {
+      if (cache.get(key)?.result === result) cache.delete(key);
+    };
+    result.then((value) => {
+      if (!value) discard();
+    }, discard);
+    return result;
+  };
+}
+const classify = memoizeDecision(256, 3600000);
+const verdictFor = memoizeDecision(512, 60000);
+const reactions = new Map<string, string>();
+
 async function generate(
   task: string,
   input: unknown,
@@ -208,18 +231,37 @@ export async function lines(items: { seq: number; ball: Delivery }[]) {
     key: "ball_" + seq,
     ...promptFor(ball),
   }));
-  const reply = await generate(
-    "Select a suitable commentary reaction for each cricket delivery. Vary the phrasing where possible. Return the requested JSON object keyed by ball ID.",
-    Object.fromEntries(records.map((r) => [r.key, r.event])),
-    Object.fromEntries(records.map((r) => [r.key, r.reactions])),
+  // Gemini sees only the event and its allowed reactions. Identical inputs
+  // can share the same decision, even when the delivery IDs differ.
+  const missing = new Map<string, (typeof records)[number]>();
+  const keyFor = (r: (typeof records)[number]) =>
+    JSON.stringify([r.event, r.reactions]);
+  for (const r of records) {
+    const key = keyFor(r);
+    if (!reactions.has(key) && !missing.has(key)) missing.set(key, r);
+  }
+  const cached = new Set(
+    records.filter((r) => reactions.has(keyFor(r))).map((r) => r.seq),
   );
-  if (!reply) return [];
-  const choices = JSON.parse(reply);
-  return records.map((r) => ({
-    seq: r.seq,
-    line: choices[r.key] + " " + r.event.replace(/^Wicket! /, ""),
-    source: "gemini",
-  }));
+  const unique = [...missing.values()];
+  const reply = !unique.length
+    ? ""
+    : await generate(
+        "Select a suitable commentary reaction for each cricket delivery. Vary the phrasing where possible. Return the requested JSON object keyed by ball ID.",
+        Object.fromEntries(unique.map((r) => [r.key, r.event])),
+        Object.fromEntries(unique.map((r) => [r.key, r.reactions])),
+      );
+  if (reply) {
+    const choices = JSON.parse(reply);
+    for (const [key, r] of missing) reactions.set(key, choices[r.key]);
+  }
+  return records
+    .filter((r) => reactions.has(keyFor(r)))
+    .map((r) => ({
+      seq: r.seq,
+      line: reactions.get(keyFor(r))! + " " + r.event.replace(/^Wicket! /, ""),
+      source: cached.has(r.seq) ? "gemini-cache" : "gemini",
+    }));
 }
 export async function summaryFor(b: Delivery) {
   const f = facts(b);
@@ -240,7 +282,9 @@ export async function answer(
   b: Delivery,
   history: Delivery[] = [b],
 ) {
-  return respond(q, history, generate);
+  return respond(q, history, (task, input) =>
+    classify(JSON.stringify([task, input]), () => generate(task, input)),
+  );
 }
 export async function moderate(text: string) {
   if (
@@ -249,10 +293,12 @@ export async function moderate(text: string) {
     )
   )
     return false;
-  const verdict = await generate(
-    "Moderate this cricket chat. Output allow for safe chat or block for insults, harassment, hate speech, abuse, threats or spam.",
-    text,
-    ["allow", "block"],
+  const verdict = await verdictFor(text, () =>
+    generate(
+      "Moderate this cricket chat. Output allow for safe chat or block for insults, harassment, hate speech, abuse, threats or spam.",
+      text,
+      ["allow", "block"],
+    ),
   );
   return verdict ? verdict.toLowerCase() === "allow" : configured ? null : true;
 }

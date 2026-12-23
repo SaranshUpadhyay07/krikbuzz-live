@@ -32,7 +32,9 @@ To test admin controls, register a local account, then run `node admin.mjs your-
 
 Add `GEMINI_API_KEY` to the generated `.env` and restart. The default model is `gemini-3.1-flash-lite`. Override it with `GEMINI_MODEL` if needed. The selected model must support structured JSON responses.
 
-The server sends a small batch of deliveries to Gemini about every seven seconds. The server appends the actual scoring event. Chat text and match questions may also be sent to Gemini. With the simulator running continuously, allow for up to 554 scheduled commentary batches per hour, plus retries and interactive requests. Stop the process when you finish testing.
+Every 6.5 seconds after the previous batch finishes, the worker checks for pending commentary. Gemini picks a reaction once per distinct event and set of allowed reactions. Identical events reuse that choice in memory (`gemini-cache`). The scorer supplies the actual runs and names. Restarts clear the cache.
+
+Match questions reuse the model’s choice of statistic for up to an hour when the question and available fields match. The server reads the numbers from the current match on every request. Chat checks the five-message limit before moderation and again inside the database transaction. Identical text shares a moderation verdict for one minute. Provider failures are never cached as approvals. Summaries still use a separate call per innings. Check your provider quota before a demo.
 
 Without a key, the app uses local commentary, pattern matching and a basic chat filter. With a configured key, moderation fails closed if the provider is unreachable. Inspect the `notes` array in [the snapshot](http://127.0.0.1:3000/api/matches/demo/snapshot) to check the source of each line. A pending line shows the recorded event while it waits for Gemini. The current provider status alone cannot tell you how earlier balls were handled.
 
