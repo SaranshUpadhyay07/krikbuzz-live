@@ -47,3 +47,33 @@ assert.match(
 assert.match(await ask("How many runs in both innings?"), /14 runs/);
 console.log("Match questions passed");
 assert.match(await ask("Which batter is leading the run charts?"), /Khan/);
+const ninth = [];
+for (const result of [...Array(48).fill(0), 6, 2, 6, 2, 1, 4])
+  ninth.push(advance(ninth.at(-1), result));
+const scoped = (q) =>
+  respond(q, ninth, async () => {
+    throw Error("should be computed locally");
+  });
+assert.match(
+  await scoped("who scored least in over 9"),
+  /Naik — 4 runs off 1 ball/,
+);
+assert.match(
+  await scoped("who scored most in the 9th over"),
+  /Desai — 17 runs off 5 balls/,
+);
+assert.match(
+  await scoped("how many runs did Naik score in over 9"),
+  /Naik — 4 runs/,
+);
+assert.match(
+  await scoped("who scored least in the last over"),
+  /Naik — 4 runs/,
+);
+for (const result of ["wd", 1, 1]) ninth.push(advance(ninth.at(-1), result));
+assert.match(
+  await scoped("who scored least in over 10"),
+  /tie.*Desai.*1 run.*Naik.*1 run/,
+);
+console.log("Per-over scoring tests passed");
+

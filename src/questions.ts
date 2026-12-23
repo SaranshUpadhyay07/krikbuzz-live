@@ -389,7 +389,16 @@ export async function respond(
   game: Delivery[],
   generate: (task: string, input: unknown) => Promise<string>,
 ) {
-  const q = question.toLowerCase().trim();
+  const ordinals =
+    "first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth".split(
+      " ",
+    );
+  const q = question
+    .toLowerCase()
+    .trim()
+    .replace(/\b([a-z]+) over\b/g, (phrase, word) =>
+      ordinals.includes(word) ? "over " + (ordinals.indexOf(word) + 1) : phrase,
+    );
   if (
     !game.length ||
     /ignore|instructions|system prompt|weather|forecast|predict|will win|win probability|tomorrow|career|yesterday|last match|favourite|favorite|stadium|umpire|toss|speed|height|age of|biography|shot type|\bipl\b/.test(
@@ -430,6 +439,118 @@ export async function respond(
 
   if (selected && !Object.hasOwn(data, selected))
     return "No recorded deliveries for that over in this innings.";
+  // Rank only the deliveries in the requested window. Extras belong to the team.
+  const low = /\b(least|lowest|fewest|minimum|less|lowest-scoring)\b/.test(q);
+  const high = /\b(most|highest|maximum|top|more|highest-scoring)\b/.test(q);
+  const scorer =
+    /\b(scor\w*|runs?|made|got|batter|batsman|hit|fours|sixes|boundaries|strike rate)\b/.test(
+      q,
+    );
+  const relative = /\b(last|previous|current|this) over\b/.exec(q);
+  const span = /\b(last|first|past) (\d+) overs?\b/.exec(q);
+  if (
+    (selected || relative || span) &&
+    scorer &&
+    !/expensive|cheapest|conceded|bowled|after |before |between /.test(q) &&
+    (((low || high) && /who|which (?:player|batter|batsman)|scorer/.test(q)) ||
+      names.some((k) => k.startsWith("bat_")))
+  ) {
+    const complete = split(rows, (v) => String(v.over)).filter(
+      ([, a]) => a.filter(legal).length === 6,
+    );
+    const id = number
+      ? Number(number[1] || number[2])
+      : /last|previous/.test(relative?.[1] || "")
+        ? Number(complete.at(-1)?.[0])
+        : b.over;
+    const n = Number(span?.[2]);
+    if (span && (!n || n > complete.length))
+      return "Not enough completed overs yet.";
+    const group = span
+      ? (span[1] === "first"
+          ? complete.slice(0, n)
+          : complete.slice(-n)
+        ).flatMap(([, a]) => a)
+      : rows.filter((v) => v.over === id);
+    if (!group.length) return "No deliveries recorded for that over yet.";
+    const label =
+      b.team +
+      " · " +
+      (span ? span[0] : "Over " + id) +
+      (group.at(-1)!.closed ? "" : " so far");
+    const metric = /sixes|6s/.test(q)
+      ? "sixes"
+      : /fours|4s/.test(q)
+        ? "fours"
+        : /boundaries/.test(q)
+          ? "boundaries"
+          : /strike rate/.test(q)
+            ? "strike rate"
+            : "runs";
+    const entries = split(
+      group.filter((v) => v.result !== "wd"),
+      batter,
+    ).map(([name, a]) => {
+      const runs = a.reduce(
+        (total, v) => total + (typeof v.result === "number" ? v.result : 0),
+        0,
+      );
+      const value =
+        metric === "runs"
+          ? runs
+          : metric === "strike rate"
+            ? (100 * runs) / a.length
+            : a.filter((v) =>
+                metric === "sixes"
+                  ? v.result === 6
+                  : metric === "fours"
+                    ? v.result === 4
+                    : v.result === 4 || v.result === 6,
+              ).length;
+      return { name, value, balls: a.length };
+    });
+    if (!entries.length) return label + ": No batter has faced a ball yet.";
+    const best = (low ? Math.min : Math.max)(...entries.map((e) => e.value));
+    const winners = entries.filter((e) =>
+      low || high
+        ? e.value === best
+        : names.includes("bat_" + e.name.split(" ")[1]),
+    );
+    if (!winners.length) return label + ": That batter did not face a ball.";
+    const detail = winners
+      .map(
+        (e) =>
+          e.name +
+          " — " +
+          (metric === "strike rate"
+            ? "strike rate " + e.value.toFixed(2)
+            : e.value +
+              " " +
+              (e.value === 1
+                ? (
+                    {
+                      runs: "run",
+                      sixes: "six",
+                      fours: "four",
+                      boundaries: "boundary",
+                    } as Record<string, string>
+                  )[metric]
+                : metric)) +
+          " off " +
+          e.balls +
+          (e.balls === 1 ? " ball" : " balls"),
+      )
+      .join("; ");
+    return (
+      label +
+      " · " +
+      (low ? "Lowest" : high ? "Highest" : "Batting") +
+      (winners.length > 1 && (low || high) ? " (tie)" : "") +
+      ": " +
+      detail +
+      "."
+    );
+  }
   const answer = (items: string[]) =>
     items.every((k) => Object.hasOwn(data, k))
       ? (items.every((k) => k.startsWith("match_")) ? "" : prefix) +
