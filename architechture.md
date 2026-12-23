@@ -52,7 +52,7 @@ A unique key on game, innings, over and user prevents two tabs from saving separ
 
 Each delivery and its initial factual note commit together. A single worker reads the six newest pending notes and up to four older ones. It sends their events together and requires one permitted reaction for each sequence key. If a reply is incomplete or invalid, none of the lines in that batch change. Completed lines replace the original notes and travel over the socket with their original delivery numbers.
 
-The worker waits 6.5 seconds after each batch. A transient failure gets one quick retry. A provider quota error pauses the model for the requested delay or 30 seconds by default. Unfinished notes stay in PostgreSQL and survive a restart. The app keeps showing the recorded event while the provider is unavailable. A prolonged outage can leave a backlog.
+The worker waits 6.5 seconds after each batch. A transient failure gets one quick retry. A provider quota error pauses the model for the indicated delay. With no delay specified, the server waits an hour for a daily limit or 30 seconds for other limits. Unfinished notes stay in PostgreSQL and survive a restart. The app keeps showing the recorded event while the provider is unavailable. A prolonged outage can leave a backlog.
 
 The Note table uses `gemini-cache` when a validated reaction is reused, `pending` while queued, `gemini` after validation, `local` when no key was configured and `legacy` for older rows. At innings end Gemini can select three highlights from calculated facts. The line source alone does not establish who selected the highlights.
 
@@ -90,6 +90,6 @@ The base path for match routes below is `/api/matches/demo`. Protected requests 
 
 [compose.yaml](compose.yaml) starts two Node processes that share PostgreSQL and Redis. The primary runs the timer. The secondary sets `SIMULATOR=off`. Each instance publishes local events immediately and ignores its own Redis echo. Pub/Sub does not retain history. PostgreSQL supplies replay on reconnect. A broker outage can leave an already connected client behind until it reconnects.
 
-The first capacity tests should measure network throughput, socket buffers, event-loop delay and simultaneous replay queries. At 100,000 fans, even a 2 KB update means about 200 MB of outbound traffic per ball. The current hub serializes per socket. At that scale, serialize once, distribute connections across replicas, cache recent events and page large replays. An outbox would close the gap between committing a ball and publishing it if the process crashes.
+The first capacity tests should measure network throughput, socket buffers, event-loop delay and simultaneous replay queries. At 100,000 fans, even a 2 KB update means about 200 MB of outbound traffic per ball. The hub already serializes each live event once and shares that frame across sockets. At that scale, distribute connections across replicas, cache recent events and page large replays. An outbox would close the gap between committing a ball and publishing it if the process crashes.
 
 Before public hosting, set up TLS, origin checks, request limits ahead of expensive model calls, database backups and monitoring. The local 50-client test does not measure latency through a public proxy.
