@@ -77,13 +77,40 @@ function read(row: any): Delivery | undefined {
 function message(row: any) {
   return { type: "ball", matchId, seq: row.seq, ...row.data };
 }
-export async function history(since: number, take?: number) {
+async function history(since: number, take: number) {
   const rows = await db.ball.findMany({
     where: { matchId, seq: { gt: since } },
     orderBy: { seq: take ? "desc" : "asc" },
     take,
   });
   return (take ? rows.reverse() : rows).map(message);
+}
+
+const pageSize = 64;
+async function pageAfter(cursor: number) {
+  const rows = await db.ball.findMany({
+    where: { matchId, seq: { gt: cursor } },
+    orderBy: { seq: "asc" },
+    take: pageSize,
+  });
+  return rows.map(message);
+}
+// Share in-flight reads, releasing each page as soon as it resolves.
+const reading = new Map<number, ReturnType<typeof pageAfter>>();
+export async function* replay(cursor: number) {
+  for (;;) {
+    const key = cursor;
+    if (!reading.has(key))
+      reading.set(
+        key,
+        pageAfter(key).finally(() => reading.delete(key)),
+      );
+    const page = await reading.get(key)!;
+    if (!page.length) return;
+    cursor = page.at(-1)!.seq;
+    yield page;
+    if (page.length < pageSize) return;
+  }
 }
 const lock = (tx: Prisma.TransactionClient) =>
   tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(9021)`;
@@ -246,7 +273,27 @@ api.get("/balls", async (req, res) => {
   const since = Number(req.query.since ?? 0);
   if (!Number.isSafeInteger(since) || since < 0 || since > 2147483647)
     return res.sendStatus(400);
-  res.json({ balls: await history(since) });
+  // Stream the same JSON envelope even for a full match archive.
+  res.type("json");
+  let prefix = '{"balls":[';
+  for await (const page of replay(since)) {
+    if (res.destroyed) return;
+    const chunk = prefix + page.map((ball) => JSON.stringify(ball)).join(",");
+    prefix = ",";
+    if (!res.write(chunk)) {
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          res.off("close", done);
+          res.off("drain", done);
+          resolve();
+        };
+        res.once("close", done);
+        res.once("drain", done);
+      });
+      if (res.destroyed) return;
+    }
+  }
+  res.end((prefix === "," ? "" : prefix) + "]}");
 });
 api.get("/snapshot", async (_, res) => {
   const balls = await history(0, 60);

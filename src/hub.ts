@@ -1,14 +1,13 @@
 import { Server } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { events } from "./bus";
-import { history } from "./app";
+import { replay } from "./app";
 export function hub(server: Server) {
   const ws = new WebSocketServer({ server, path: "/ws", maxPayload: 1024 });
   const sessions = new Map<
     WebSocket,
     { last: number; pending: any[] | null; alive: boolean }
   >();
-  const reading = new Map<number, ReturnType<typeof history>>();
   function send(socket: WebSocket, data: any, frame = JSON.stringify(data)) {
     const state = sessions.get(socket);
     if (!state || socket.readyState !== WebSocket.OPEN) return;
@@ -49,12 +48,15 @@ export function hub(server: Server) {
     socket.on("close", () => sessions.delete(socket));
     socket.on("error", () => socket.terminate());
     try {
-      if (!reading.has(since))
-        reading.set(
-          since,
-          history(since).finally(() => reading.delete(since)),
-        );
-      for (const ball of await reading.get(since)!) send(socket, ball);
+      for await (const page of replay(since)) {
+        while (
+          socket.readyState === WebSocket.OPEN &&
+          socket.bufferedAmount > 128 * 1024
+        )
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        if (socket.readyState !== WebSocket.OPEN) return;
+        for (const ball of page) send(socket, ball);
+      }
       for (const item of pending) send(socket, item);
       state.pending = null;
     } catch {

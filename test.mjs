@@ -123,6 +123,38 @@ async function integration({ api, db, app, tick, login, require }) {
   await new Promise((r) => server.once("listening", r));
   hub(server);
   const WS = require("ws");
+  const seed = await db.ball.findFirstOrThrow();
+  await db.ball.createMany({
+    data: Array.from({ length: 130 }, () => ({
+      matchId: "demo",
+      data: seed.data,
+    })),
+  });
+  const expected = (
+    await db.ball.findMany({ select: { seq: true }, orderBy: { seq: "asc" } })
+  ).map((b) => b.seq);
+  const archive = await api.get(base + "balls?since=0").expect(200);
+  assert.deepEqual(
+    archive.body.balls.map((b) => b.seq),
+    expected,
+  );
+  await new Promise((resolve, reject) => {
+    const socket = new WS(
+      "ws://127.0.0.1:" + server.address().port + "/ws?matchId=demo&since=0",
+    );
+    const timer = setTimeout(() => reject(Error("Replay timed out")), 8000);
+    const seen = [];
+    socket.on("error", reject);
+    socket.on("message", (buf) => {
+      seen.push(JSON.parse(buf).seq);
+      if (seen.length === expected.length) {
+        clearTimeout(timer);
+        socket.terminate();
+        assert.deepEqual(seen, expected);
+        resolve();
+      }
+    });
+  });
   const last = (await db.ball.findFirst({ orderBy: { seq: "desc" } })).seq;
   const clients = await Promise.all(
     Array.from(

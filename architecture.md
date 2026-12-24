@@ -39,6 +39,8 @@ One SQL statement inserts the ball and its note and, when the over closes, award
 
 Suppose a phone last saw delivery 103. It opens `/ws?matchId=demo&since=103`. The [hub](src/hub.ts) starts buffering live events for that connection before querying the database for rows with `seq > 103`.
 
+HTTP and WebSocket replay read up to 64 rows at a time, using the last sequence on each page as the next cursor. Concurrent readers share an in-flight page. This keeps long replays from loading the entire archive into memory.
+
 If delivery 106 arrives while the query is running, it can appear in both the result and the buffer. The hub sends replay rows in ascending order, then drains the buffer, skipping deliveries at or below the last sequence sent. It does not assume that sequence numbers are gapless.
 
 Clients reconnecting with the same cursor can share an in-flight history query. The hub pings sockets every 20 seconds and closes slow connections with code `1013` if their outgoing buffer exceeds 4 MB. Only deliveries have ordered replay. The browser refreshes chat and standings separately.
