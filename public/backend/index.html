@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Follow a Krikbuzz Live delivery through Node.js, PostgreSQL and WebSockets. Explore replay, predictions, chat, Gemini and the API."
+    />
+    <title>Behind the scoreboard · Krikbuzz Live</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="./guide.css" />
+    <script defer src="./flows.js"></script>
+    <script defer src="./guide.js"></script>
+  </head>
+  <body id="top">
+    <!-- Lucide icons. See lucide-license.txt -->
+    <svg style="display: none" aria-hidden="true">
+      <symbol id="ic-NotebookPen" viewBox="0 0 24 24">
+        <path
+          d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"
+        ></path>
+        <path d="M2 6h4"></path>
+        <path d="M2 10h4"></path>
+        <path d="M2 14h4"></path>
+        <path d="M2 18h4"></path>
+        <path
+          d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"
+        ></path>
+      </symbol>
+      <symbol id="ic-Timer" viewBox="0 0 24 24">
+        <line x1="10" x2="14" y1="2" y2="2"></line>
+        <line x1="12" x2="15" y1="14" y2="11"></line>
+        <circle cx="12" cy="14" r="8"></circle>
+      </symbol>
+      <symbol id="ic-Calculator" viewBox="0 0 24 24">
+        <rect width="16" height="20" x="4" y="2" rx="2"></rect>
+        <line x1="8" x2="16" y1="6" y2="6"></line>
+        <line x1="16" x2="16" y1="14" y2="18"></line>
+        <path d="M16 10h.01"></path>
+        <path d="M12 10h.01"></path>
+        <path d="M8 10h.01"></path>
+        <path d="M12 14h.01"></path>
+        <path d="M8 14h.01"></path>
+        <path d="M12 18h.01"></path>
+        <path d="M8 18h.01"></path>
+      </symbol>
+      <symbol id="ic-Database" viewBox="0 0 24 24">
+        <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+        <path d="M3 5v14a9 3 0 0 0 18 0V5"></path>
+        <path d="M3 12a9 3 0 0 0 18 0"></path>
+      </symbol>
+      <symbol id="ic-Radio" viewBox="0 0 24 24">
+        <path d="M16.247 7.761a6 6 0 0 1 0 8.478"></path>
+        <path d="M19.075 4.933a10 10 0 0 1 0 14.134"></path>
+        <path d="M4.925 19.067a10 10 0 0 1 0-14.134"></path>
+        <path d="M7.753 16.239a6 6 0 0 1 0-8.478"></path>
+        <circle cx="12" cy="12" r="2"></circle>
+      </symbol>
+      <symbol id="ic-MonitorSmartphone" viewBox="0 0 24 24">
+        <path d="M10 14v4"></path>
+        <path d="M18 5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h7"></path>
+        <path d="M7 18h4"></path>
+        <rect x="15" y="9" width="7" height="12" rx="2"></rect>
+      </symbol>
+      <symbol id="ic-RefreshCw" viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path>
+        <path d="M21 3v5h-5"></path>
+        <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path>
+        <path d="M8 16H3v5"></path>
+      </symbol>
+      <symbol id="ic-WifiOff" viewBox="0 0 24 24">
+        <path d="M12 20h.01"></path>
+        <path d="M8.5 16.429a5 5 0 0 1 7 0"></path>
+        <path d="M5 12.859a10 10 0 0 1 5.17-2.69"></path>
+        <path d="M19 12.859a10 10 0 0 0-2.007-1.523"></path>
+        <path d="M2 8.82a15 15 0 0 1 4.177-2.643"></path>
+        <path d="M22 8.82a15 15 0 0 0-11.288-3.764"></path>
+        <path d="m2 2 20 20"></path>
+      </symbol>
+      <symbol id="ic-Cable" viewBox="0 0 24 24">
+        <path
+          d="M17 19a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1z"
+        ></path>
+        <path d="M17 21v-2"></path>
+        <path d="M19 14V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V10"></path>
+        <path d="M21 21v-2"></path>
+        <path d="M3 5V3"></path>
+        <path
+          d="M4 10a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2z"
+        ></path>
+        <path d="M7 5V3"></path>
+      </symbol>
+      <symbol id="ic-Layers" viewBox="0 0 24 24">
+        <path
+          d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+        ></path>
+        <path
+          d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+        ></path>
+        <path
+          d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
+        ></path>
+      </symbol>
+      <symbol id="ic-Target" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10"></circle>
+        <circle cx="12" cy="12" r="6"></circle>
+        <circle cx="12" cy="12" r="2"></circle>
+      </symbol>
+      <symbol id="ic-LockKeyhole" viewBox="0 0 24 24">
+        <circle cx="12" cy="16" r="1"></circle>
+        <rect x="3" y="10" width="18" height="12" rx="2"></rect>
+        <path d="M7 10V7a5 5 0 0 1 10 0v3"></path>
+      </symbol>
+      <symbol id="ic-Trophy" viewBox="0 0 24 24">
+        <path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"></path>
+        <path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"></path>
+        <path
+          d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"
+        ></path>
+        <path d="M4 22h16"></path>
+        <path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"></path>
+        <path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"></path>
+      </symbol>
+      <symbol id="ic-ShieldCheck" viewBox="0 0 24 24">
+        <path
+          d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+        ></path>
+        <path d="m9 12 2 2 4-4"></path>
+      </symbol>
+      <symbol id="ic-UserPlus" viewBox="0 0 24 24">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+        <circle cx="9" cy="7" r="4"></circle>
+        <line x1="19" x2="19" y1="8" y2="14"></line>
+        <line x1="22" x2="16" y1="11" y2="11"></line>
+      </symbol>
+      <symbol id="ic-KeyRound" viewBox="0 0 24 24">
+        <path
+          d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"
+        ></path>
+        <circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle>
+      </symbol>
+      <symbol id="ic-Users" viewBox="0 0 24 24">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+        <path d="M16 3.128a4 4 0 0 1 0 7.744"></path>
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+        <circle cx="9" cy="7" r="4"></circle>
+      </symbol>
+      <symbol id="ic-MessagesSquare" viewBox="0 0 24 24">
+        <path
+          d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"
+        ></path>
+        <path
+          d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"
+        ></path>
+      </symbol>
+      <symbol id="ic-MessageCircle" viewBox="0 0 24 24">
+        <path
+          d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"
+        ></path>
+      </symbol>
+      <symbol id="ic-Gauge" viewBox="0 0 24 24">
+        <path d="m12 14 4-4"></path>
+        <path d="M3.34 19a10 10 0 1 1 17.32 0"></path>
+      </symbol>
+      <symbol id="ic-Sparkles" viewBox="0 0 24 24">
+        <path
+          d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"
+        ></path>
+        <path d="M20 2v4"></path>
+        <path d="M22 4h-4"></path>
+        <circle cx="4" cy="20" r="2"></circle>
+      </symbol>
+      <symbol id="ic-Mic" viewBox="0 0 24 24">
+        <path d="M12 19v3"></path>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+        <rect x="9" y="2" width="6" height="13" rx="3"></rect>
+      </symbol>
+      <symbol id="ic-Bell" viewBox="0 0 24 24">
+        <path d="M10.268 21a2 2 0 0 0 3.464 0"></path>
+        <path
+          d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"
+        ></path>
+      </symbol>
+      <symbol id="ic-Zap" viewBox="0 0 24 24">
+        <path
+          d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"
+        ></path>
+      </symbol>
+      <symbol id="ic-Send" viewBox="0 0 24 24">
+        <path
+          d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z"
+        ></path>
+        <path d="M20.7 3.3 9.34 14.66"></path>
+      </symbol>
+      <symbol id="ic-ArrowUpRight" viewBox="0 0 24 24">
+        <path d="M7 7h10v10"></path>
+        <path d="M7 17 17 7"></path>
+      </symbol>
+      <symbol id="ic-CodeXml" viewBox="0 0 24 24">
+        <path d="m18 16 4-4-4-4"></path>
+        <path d="m6 8-4 4 4 4"></path>
+        <path d="m14.5 4-5 16"></path>
+      </symbol>
+      <symbol id="ic-Play" viewBox="0 0 24 24">
+        <path
+          d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"
+        ></path>
+      </symbol>
+      <symbol id="ic-Pause" viewBox="0 0 24 24">
+        <rect x="14" y="3" width="5" height="18" rx="1"></rect>
+        <rect x="5" y="3" width="5" height="18" rx="1"></rect>
+      </symbol>
+      <symbol id="ic-ChevronLeft" viewBox="0 0 24 24">
+        <path d="m15 18-6-6 6-6"></path>
+      </symbol>
+      <symbol id="ic-ChevronRight" viewBox="0 0 24 24">
+        <path d="m9 18 6-6-6-6"></path>
+      </symbol>
+      <symbol id="ic-RotateCcw" viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+        <path d="M3 3v5h5"></path>
+      </symbol>
+      <symbol id="ic-Square" viewBox="0 0 24 24">
+        <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+      </symbol>
+    </svg>
+    <a class="skip" href="#flows">Skip to the walkthrough</a>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="/"
+          ><img src="/mark.svg" width="32" height="32" alt="" />Krikbuzz
+          <strong>LIVE</strong></a
+        >
+        <nav aria-label="Guide">
+          <a href="#flows">Walkthrough</a><a href="#wire">Live events</a
+          ><a href="#reference">Reference</a>
+        </nav>
+        <a class="match" href="/"
+          >Open match <i data-icon="ArrowUpRight"></i
+        ></a>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="intro">
+        <div>
+          <div class="eyebrow"><span></span>Backend guide</div>
+          <h1>Behind the scoreboard</h1>
+          <p>
+            How a simulated cricket match reaches every fan, one ball at a time.
+          </p>
+        </div>
+        <svg
+          class="art"
+          viewBox="0 0 344 148"
+          aria-hidden="true"
+          fill="none"
+          stroke="#142236"
+          stroke-width="1.7"
+          stroke-linecap="round"
+        >
+          <defs>
+            <pattern
+              id="dots"
+              width="5"
+              height="5"
+              patternUnits="userSpaceOnUse"
+            >
+              <circle cx="2" cy="2" r=".85" stroke="none" fill="#132236" />
+            </pattern>
+            <clipPath id="clip"><circle r="40" /></clipPath>
+          </defs>
+          <g stroke="#aab5b8" stroke-width="1">
+            <path
+              d="M40 128H332M70 136h195M143 123h162M218 116l-46 25M307 116l-46 25"
+            />
+            <ellipse
+              cx="245"
+              cy="124"
+              rx="48"
+              ry="4"
+              fill="url(#dots)"
+              stroke="none"
+            />
+          </g>
+          <path
+            d="M5 74Q54 40 95 106Q103 124 116 110Q181 24 252 57"
+            stroke-dasharray="5 6"
+          />
+          <path d="M90 117l-11 4m14-1-6 9m13-7 3 10" />
+          <g transform="translate(286 33) skewX(-9)" fill="#fff">
+            <rect width="9" height="93" rx="3" />
+            <rect x="18" width="9" height="93" rx="3" />
+            <rect x="36" width="9" height="93" rx="3" />
+            <path d="M6 5v85m18-85v85m18-85v85" stroke-width="3" />
+            <path d="M0 -5h23v5H0zm23 0h22v5H23Z" fill="#c2f75b" />
+          </g>
+          <g transform="translate(210 63) rotate(-29)">
+            <circle r="40" fill="#bdf956" stroke-width="2.5" />
+            <g clip-path="url(#clip)">
+              <path
+                d="M-42 10Q-3 54 39 -7V40H-42"
+                fill="url(#dots)"
+                stroke="none"
+              />
+              <path
+                d="M-16 -41Q17 1 -16 41M-11 -41Q22 1 -11 41"
+                stroke-width="2.3"
+              />
+              <path
+                d="M-22 -41Q11 1 -22 41M-5 -41Q28 1 -5 41"
+                stroke-dasharray="1 4"
+                stroke-width="3"
+              />
+              <path d="M-30 -12q3-11 13-16" stroke="white" stroke-width="4" />
+            </g>
+          </g>
+          <path d="M133 52l22-9m-8 18 12-5m-21 29 20-9m88-59 8-9m-1 18 13-6" />
+        </svg>
+      </div>
+      <section id="flows" aria-label="Interactive flowchart">
+        <div id="topics" role="group" aria-label="Choose a backend flow"></div>
+        <div class="sheet">
+          <div class="chart">
+            <div class="chartbar">
+              <h2 id="title"></h2>
+              <button id="play"></button>
+            </div>
+            <div
+              id="nodes"
+              role="group"
+              aria-label="Select a step to inspect"
+            ></div>
+          </div>
+          <div class="explain">
+            <div class="copy">
+              <div class="row">
+                <span class="label" id="counter"></span>
+                <div class="track" aria-hidden="true"><span></span></div>
+              </div>
+              <div aria-live="polite" aria-atomic="true">
+                <h3 id="heading"></h3>
+                <p id="body"></p>
+              </div>
+              <div class="row bottom">
+                <code id="source"></code>
+                <div class="row controls">
+                  <button id="prev" aria-label="Previous step">
+                    <i data-icon="ChevronLeft"></i></button
+                  ><button id="next">
+                    Next <i data-icon="ChevronRight"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="terminal">
+              <div class="caption">
+                <i data-icon="CodeXml"></i><span id="example"></span
+                ><span class="tag">Example</span>
+              </div>
+              <pre id="payload"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="wire">
+        <div class="eyebrow"><span></span>Live events</div>
+        <h2>Watch the server send a ball</h2>
+        <p>
+          Open a read-only connection to the demo match. Pause for a few balls,
+          then resume to see the server replay missed deliveries in order.
+        </p>
+        <div class="sheet">
+          <div class="wirebar">
+            <div class="row">
+              <span id="dot"></span
+              ><span id="connection" role="status">Disconnected</span>
+            </div>
+            <button id="connect">Connect <i data-icon="Radio"></i></button>
+          </div>
+          <div class="socket">
+            <code id="path">/ws?matchId=demo&amp;since=…</code
+            ><span>Selected fields</span>
+          </div>
+          <div id="events">
+            <p>Connect to see live delivery numbers, outcomes and scores.</p>
+          </div>
+        </div>
+      </section>
+      <section id="reference">
+        <div class="eyebrow"><span></span>Reference</div>
+        <h2>Under the hood</h2>
+        <div id="notes"></div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <a href="#top">Back to top ↑</a><a href="/">Return to Krikbuzz Live ↗</a>
+    </footer>
+    <noscript
+      >This guide needs JavaScript to display the interactive
+      flowcharts.</noscript
+    >
+  </body>
+</html>

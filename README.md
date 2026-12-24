@@ -1,5 +1,7 @@
 # Krikbuzz Live
 
+**[Wanna see how the backend works? Here's the implementation.](https://p01--krikbuzz-live--b5k47tnyzfpq.code.run/backend/)**
+
 [Open the live match](https://p01--krikbuzz-live--b5k47tnyzfpq.code.run/) · [Bonus features](#bonus-features) · [Run locally](#run-locally) · [Architecture and API](architecture.md) · [Load test](#load-test)
 
 Mumbai Waves are 88/2. The last six deliveries include a wide, so the board still reads 7.5 overs. Can Delhi Falcons keep the next over under six runs?
@@ -51,6 +53,8 @@ The [service worker](public/sw.js) caches the built app. The browser keeps the l
 | <img src="docs/screenshots/mobile.png" alt="Offline indicator and saved 88/2 score on a phone-sized screen" width="285"> | <img src="docs/screenshots/offline.png" alt="Offline batting card showing S. Kale on 47 from 18 balls and one extra" width="285"> |
 
 ## Architecture
+
+[Follow a delivery through the backend](https://p01--krikbuzz-live--b5k47tnyzfpq.code.run/backend/). Pick a step to inspect its inputs and outputs, or pause the live event stream for a few balls and resume to see replay in action. No account needed.
 
 ```mermaid
 flowchart TD
